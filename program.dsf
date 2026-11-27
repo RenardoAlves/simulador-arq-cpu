@@ -2,21 +2,23 @@ a
 b
 c
 t
-ldi 1
+move imm 1 %RPG0
 move %RPG0 %RPG1
-store a
-ldi 3
-store b
-ldi 4
-store c
-read b
-store t
+move %RPG0 a
+move imm 3 %RPG0
+move %RPG0 b
+move imm 4 %RPG0
+move %RPG0 c
+move b %RPG0
+move %RPG0 t
 laco:
-read b
-add t
-store b
-read a
-inc
-store a
-sub c
+move b %RPG0
+add t %RPG0
+move %RPG0 b
+move a %RPG0
+inc %RPG0
+move %RPG0 a
+move a %RPG1
+move c %RPG0
+sub %RPG1 %RPG0
 jn laco
