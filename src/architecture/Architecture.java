@@ -1261,7 +1261,6 @@ public class Architecture {
 			System.out.println("Instruction: "+instruction);
 		if ("read".equals(instruction))
 			System.out.println("memory["+parameter+"]="+memory.getDataList()[parameter]);
-
 	}
 
 	/**
@@ -1315,10 +1314,11 @@ public class Architecture {
 	 * @return
 	 */
 	private boolean hasOperands(String instruction) {
-		if ("inc".equals(instruction)) //inc is the only one instruction having no operands
+		if ("inc".equals(instruction) || "END".equals(instruction)) {
 			return false;
-		else
+		} else {
 			return true;
+		}
 	}
 
 	/**

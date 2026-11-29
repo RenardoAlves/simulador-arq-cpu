@@ -928,7 +928,7 @@ public class TestArchitecture {
 		arch.getExtbus1().put(25);
 		arch.getMemory().store();
 
-		//now we can perform the jn method. 
+		//now we can perform the jn method.
 
 		//CASE 1.
 		//Bit NEGATIVE is equals to 1
@@ -1090,6 +1090,21 @@ public class TestArchitecture {
 		assertEquals(52, arch.getExtbus1().get());
 
 	}
+
+	@Test
+	public void testIRConnection() {
+		Architecture arch = new Architecture();
+
+		arch.getExtbus1().put(7);
+		arch.getIR().store();
+
+		assertEquals(7, arch.getIR().getData());
+
+		arch.getExtbus1().put(0);
+		arch.getIR().read();
+
+		assertEquals(7, arch.getExtbus1().get());
+	}
 	
 	@Test
 	public void testInc() {
@@ -1119,7 +1134,34 @@ public class TestArchitecture {
 		assertEquals(51, arch.getExtbus1().get());
 
 	}
-	
+	@Test
+	public void testREGConnections() {
+		Architecture arch = new Architecture();
+
+		for (int i = 0; i < 4; i++) {
+
+			// External bus to register
+			arch.getExtbus1().put(42 + i);
+			arch.getRegistersList().get(i).store();
+
+			// Register to internal bus
+			arch.getIntbus1().put(0);
+			arch.getRegistersList().get(i).internalRead();
+
+			assertEquals(42 + i, arch.getIntbus1().get());
+
+			// Internal bus to register
+			arch.getIntbus1().put(50 + i);
+			arch.getRegistersList().get(i).internalStore();
+
+			// Register to external bus
+			arch.getExtbus1().put(0);
+			arch.getRegistersList().get(i).read();
+
+			assertEquals(50 + i, arch.getExtbus1().get());
+		}
+	}
+
 	@Test
 	public void testMoveRegReg() {
 		Architecture arch = new Architecture();
@@ -1229,4 +1271,21 @@ public class TestArchitecture {
 		assertEquals(0, arch.getMemory().getDataList()[5]);
 	}
 
+	@Test(timeout = 2000)
+	public void testControlUnit() {
+		Architecture arch = new Architecture(false);
+
+		// Loading instructions into memory
+		arch.getMemory().getDataList()[0] = 7;
+		arch.getMemory().getDataList()[1] = 25;
+		arch.getMemory().getDataList()[2] = -1;
+
+		// Executing the program
+		arch.controlUnitEexec();
+
+		// Checking the registers
+		assertEquals(25, arch.getREG0().getData());
+		assertEquals(2, arch.getPC().getData());
+		assertEquals(-1, arch.getIR().getData());
+	}
 }
