@@ -1,7 +1,7 @@
 a
 b
 c
-t
+d
 move 1 %REG0
 move %REG0 %REG1
 move %REG0 a
@@ -10,10 +10,10 @@ move %REG0 b
 move 4 %REG0
 move %REG0 c
 move b %REG0
-move %REG0 t
+move %REG0 d
 laco:
 move b %REG0
-add t %REG0
+add d %REG0
 move %REG0 b
 move a %REG0
 inc %REG0
@@ -22,3 +22,19 @@ move a %REG1
 move c %REG0
 sub %REG1 %REG0
 jn laco
+move 10 %REG2
+add %REG1 %REG2
+sub d %REG2
+move 20 %REG2
+sub %REG2 d
+sub 50 %REG2
+move 5 %REG0
+move 5 %REG1
+sub %REG1 %REG0
+jz ok_zero
+move 99 %REG3
+jmp fim
+ok_zero:
+move 77 %REG3
+jmp fim
+fim:
