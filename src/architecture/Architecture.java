@@ -34,6 +34,7 @@ public class Architecture {
 	private Register REG3;
 	private Register StkTOP;
 	private Register StkBOT;
+
 	private Register Flags;
 	private Ula ula;
 	private Demux demux; //only for multiple register purposes
@@ -60,6 +61,7 @@ public class Architecture {
 		REG3 = new Register("REG3", extbus1, intbus1);
 		StkTOP = new Register("StkTOP", null, intbus2);
 		StkBOT = new Register("StkBOT", null, intbus2);
+
 		Flags = new Register(2, intbus2);
 		fillRegistersList();
 		ula = new Ula(intbus1, intbus2);
@@ -210,6 +212,13 @@ public class Architecture {
 		commandsList.add("moveMemReg"); //10
 		commandsList.add("moveRegMem"); //11
 		commandsList.add("moveImmReg"); //12
+		commandsList.add("addRegReg");  //13
+		commandsList.add("addMemReg");  //14
+		commandsList.add("subRegReg");  //15
+		commandsList.add("subMemReg");  //16
+		commandsList.add("subRegMem");  //17
+		commandsList.add("subImmReg");  //18
+		commandsList.add("incReg");  	//19
 	}
 
 
@@ -265,6 +274,263 @@ public class Architecture {
 	 * end
 	 * @param address
 	 */
+	public void addRegReg() {
+		PC.internalRead();
+		ula.internalStore(1);
+		ula.inc();
+		ula.internalRead(1);
+		PC.internalStore();
+		//Aponta o PC para o endereço do primeiro reg na memória
+		PC.read();
+		memory.read();
+		//Coloca o id do registrador no barramento de saída
+		PC.internalRead();
+		ula.internalStore(1);
+		ula.inc();
+		ula.internalRead(1);
+		PC.internalStore();
+		//Aponta para o endereço do segundo reg na memória
+		demux.setValue(extbus1.get());
+		registersInternalRead();
+		//Define o reg que será usado no demultiplexador e coloca o conteúdo desse reg no barramento interno
+		ula.store(0);
+		//Salva o conteúdo do primeiro reg no regInterno 0 da ULA
+		PC.read();
+		memory.read();
+		//Coloca o id do segundo registrador no barramento de saída
+		demux.setValue(extbus1.get());
+		registersInternalRead();
+		//Define o segundo reg que será usado no demultiplexador e coloca o conteúdo desse segundo reg no barramento interno
+		ula.store(1);
+		ula.add();
+		ula.read(1);
+		setStatusFlags(intbus1.get());
+		registersInternalStore();
+		//Apontar para próxima instrução
+		PC.internalRead();
+		ula.internalStore(1);
+		ula.inc();
+		ula.internalRead(1);
+		PC.internalStore();
+			
+	}
+	
+	public void addMemReg() {
+		PC.internalRead();
+		ula.internalStore(1);
+		ula.inc();
+		ula.internalRead(1);
+		PC.internalStore();
+		PC.read();
+		memory.read();//Endereço do param
+		memory.read();//Valor do param
+		IR.store();
+		//Salva o conteúdo da memória no IR para que ele possa ser passado para a ULA em um momento oportuno
+		PC.internalRead();
+		ula.internalStore(1);
+		ula.inc();
+		ula.internalRead(1);
+		PC.internalStore();
+		PC.read();
+		memory.read();
+		demux.setValue(extbus1.get());
+		registersInternalRead();
+		ula.store(1);
+		IR.read();
+		registersStore();
+		registersInternalRead();
+		ula.store(0);
+		ula.add();
+		ula.read(1);
+		setStatusFlags(intbus1.get());
+		registersInternalStore();
+		//Apontar para próxima instrução
+		PC.internalRead();
+		ula.internalStore(1);
+		ula.inc();
+		ula.internalRead(1);
+		PC.internalStore();
+		
+	}
+	public void subRegReg() {
+		PC.internalRead();
+		ula.internalStore(1);
+		ula.inc();
+		ula.internalRead(1);
+		PC.internalStore();
+		//Aponta o PC para o endereço do primeiro reg na memória
+		PC.read();
+		memory.read();
+		//Coloca o id do registrador no barramento de saída
+		PC.internalRead();
+		ula.internalStore(1);
+		ula.inc();
+		ula.internalRead(1);
+		PC.internalStore();
+		//Aponta para o endereço do segundo reg na memória
+		demux.setValue(extbus1.get());
+		registersInternalRead();
+		//Define o reg que será usado no demultiplexador e coloca o conteúdo desse reg no barramento interno
+		ula.store(0);
+		//Salva o conteúdo do primeiro reg no regInterno 0 da ULA
+		PC.read();
+		memory.read();
+		//Coloca o id do segundo registrador no barramento de saída
+		demux.setValue(extbus1.get());
+		registersInternalRead();
+		//Define o segundo reg que será usado no demultiplexador e coloca o conteúdo desse segundo reg no barramento interno
+		ula.store(1);
+		ula.sub();
+		ula.read(1);
+		setStatusFlags(intbus1.get());
+		registersInternalStore();
+		//Apontar para próxima instrução
+		PC.internalRead();
+		ula.internalStore(1);
+		ula.inc();
+		ula.internalRead(1);
+		PC.internalStore();
+			
+	}
+	public void subMemReg() {
+		PC.internalRead();
+		ula.internalStore(1);
+		ula.inc();
+		ula.internalRead(1);
+		PC.internalStore();
+		PC.read();
+		memory.read();//Endereço do param
+		memory.read();//Valor do param
+		IR.store();
+		//Salva o conteúdo da memória no IR para que ele possa ser passado para a ULA em um momento oportuno
+		PC.internalRead();
+		ula.internalStore(1);
+		ula.inc();
+		ula.internalRead(1);
+		PC.internalStore();
+		PC.read();
+		memory.read();
+		demux.setValue(extbus1.get());
+		registersInternalRead();
+		ula.store(1);
+		IR.read();
+		registersStore();
+		registersInternalRead();
+		ula.store(0);
+		ula.sub();
+		ula.read(1);
+		setStatusFlags(intbus1.get());
+		registersInternalStore();
+		//Apontar para próxima instrução
+		PC.internalRead();
+		ula.internalStore(1);
+		ula.inc();
+		ula.internalRead(1);
+		PC.internalStore();
+		
+	}
+	public void subRegMem() {
+		PC.internalRead();
+		ula.internalStore(1);
+		ula.inc();
+		ula.internalRead(1);
+		PC.internalStore();
+		PC.read();
+		memory.read();//Endereço do param
+		demux.setValue(extbus1.get());
+		PC.internalRead();
+		ula.internalStore(1);
+		ula.inc();
+		ula.internalRead(1);
+		PC.internalStore();
+		PC.read();
+		memory.read();
+		memory.read();
+		
+		registersInternalRead();
+		ula.store(0);
+		
+		registersStore();
+		registersInternalRead();
+		ula.store(1);
+		ula.sub();
+		ula.read(1);
+		setStatusFlags(intbus1.get());
+		registersInternalStore();
+		PC.read();
+		memory.read();
+		memory.store();
+		registersRead();
+		memory.store();
+		ula.read(0);
+		registersInternalStore();
+		//Devolve o valor para o registrador 
+		PC.internalRead();
+		ula.internalStore(1);
+		ula.inc();
+		ula.internalRead(1);
+		PC.internalStore();
+		//Apontar para próxima instrução
+	}
+	public void subImmReg() {
+		PC.internalRead();
+		ula.internalStore(1);
+		ula.inc();
+		ula.internalRead(1);
+		PC.internalStore();
+		PC.read();
+		memory.read();//Valor imadiato no barramento
+		IR.store();
+		PC.internalRead();
+		ula.internalStore(1);
+		ula.inc();
+		ula.internalRead(1);
+		PC.internalStore();
+		PC.read();
+		memory.read();
+		demux.setValue(extbus1.get());
+		registersInternalRead();
+		ula.store(1);
+		IR.read();
+		registersStore();
+		registersInternalRead();
+		ula.store(0);
+		ula.sub();
+		ula.read(1);
+		registersInternalStore();
+		setStatusFlags(intbus1.get());
+		
+		PC.internalRead();
+		ula.internalStore(1);
+		ula.inc();
+		ula.internalRead(1);
+		PC.internalStore();
+		//Apontar para próxima instrução
+	}
+	public void incReg() {
+		PC.internalRead();
+		ula.internalStore(1);
+		ula.inc();
+		ula.internalRead(1);
+		PC.internalStore();
+		PC.read();
+		memory.read();//id do reg no barramento
+		demux.setValue(extbus1.get());
+		registersInternalRead();
+		ula.store(1);
+		ula.inc();
+		ula.read(1);
+		registersInternalStore();
+		setStatusFlags(intbus1.get());
+		PC.internalRead();
+		ula.internalStore(1);
+		ula.inc();
+		ula.internalRead(1);
+		PC.internalStore();
+		//Apontar para próxima instrução
+	}
+	
+	
 	public void add() {
 		PC.internalRead();
 		ula.internalStore(1);
@@ -941,6 +1207,27 @@ public class Architecture {
 				break;
 			case 12:
 				moveImmReg();
+				break;
+			case 13:
+				addRegReg();
+				break;
+			case 14:
+				addMemReg();
+				break;
+			case 15:
+				subRegReg();
+				break;
+			case 16:
+				subMemReg();
+				break;
+			case 17:
+				subRegMem();
+				break;
+			case 18:
+				subImmReg();
+				break;
+			case 19:
+				incReg();
 				break;
 			default:
 				halt = true;

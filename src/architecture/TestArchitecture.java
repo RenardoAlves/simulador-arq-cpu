@@ -98,6 +98,610 @@ public class TestArchitecture {
 	}
 	
 	@Test
+	public void testAddRegReg() {
+		// 5 (reg0) + 8 (reg1) = 13 em reg1; reg0 nao muda
+		Architecture arch = new Architecture();
+		// PC aponta para a posicao 10
+		arch.getExtbus1().put(10);
+		arch.getPC().store();
+		// parametros da instrucao, a partir da posicao 11
+		arch.getMemory().getDataList()[11] = 0;
+		arch.getMemory().getDataList()[12] = 1;
+		arch.getExtbus1().put(5);
+		arch.getRegistersList().get(0).store();   // registrador 0
+		arch.getExtbus1().put(8);
+		arch.getRegistersList().get(1).store();   // registrador 1
+		arch.addRegReg();
+		arch.getRegistersList().get(1).read();
+		assertEquals(13, arch.getExtbus1().get());   // registrador 1
+		arch.getRegistersList().get(0).read();
+		assertEquals(5, arch.getExtbus1().get());   // registrador 0
+		assertEquals(0, arch.getFlags().getBit(0));   // zero
+		assertEquals(0, arch.getFlags().getBit(1));   // negativo
+		arch.getPC().read();
+		assertEquals(13, arch.getExtbus1().get());   // PC na proxima instrucao
+	}
+
+	@Test
+	public void testAddRegRegZero() {
+		// -5 (reg0) + 5 (reg1) = 0 em reg1; flag zero ligada
+		Architecture arch = new Architecture();
+		// PC aponta para a posicao 10
+		arch.getExtbus1().put(10);
+		arch.getPC().store();
+		// parametros da instrucao, a partir da posicao 11
+		arch.getMemory().getDataList()[11] = 0;
+		arch.getMemory().getDataList()[12] = 1;
+		arch.getExtbus1().put(-5);
+		arch.getRegistersList().get(0).store();   // registrador 0
+		arch.getExtbus1().put(5);
+		arch.getRegistersList().get(1).store();   // registrador 1
+		arch.addRegReg();
+		arch.getRegistersList().get(1).read();
+		assertEquals(0, arch.getExtbus1().get());   // registrador 1
+		assertEquals(1, arch.getFlags().getBit(0));   // zero
+		assertEquals(0, arch.getFlags().getBit(1));   // negativo
+		arch.getPC().read();
+		assertEquals(13, arch.getExtbus1().get());   // PC na proxima instrucao
+	}
+
+	@Test
+	public void testAddRegRegNegativo() {
+		// -3 (reg0) + 1 (reg1) = -2 em reg1; flag negativo ligada
+		Architecture arch = new Architecture();
+		// PC aponta para a posicao 10
+		arch.getExtbus1().put(10);
+		arch.getPC().store();
+		// parametros da instrucao, a partir da posicao 11
+		arch.getMemory().getDataList()[11] = 0;
+		arch.getMemory().getDataList()[12] = 1;
+		arch.getExtbus1().put(-3);
+		arch.getRegistersList().get(0).store();   // registrador 0
+		arch.getExtbus1().put(1);
+		arch.getRegistersList().get(1).store();   // registrador 1
+		arch.addRegReg();
+		arch.getRegistersList().get(1).read();
+		assertEquals(-2, arch.getExtbus1().get());   // registrador 1
+		assertEquals(0, arch.getFlags().getBit(0));   // zero
+		assertEquals(1, arch.getFlags().getBit(1));   // negativo
+		arch.getPC().read();
+		assertEquals(13, arch.getExtbus1().get());   // PC na proxima instrucao
+	}
+
+	@Test
+	public void testAddRegRegInvertido() {
+		// add %reg1 %reg0: o destino e o segundo parametro (reg0)
+		Architecture arch = new Architecture();
+		// PC aponta para a posicao 10
+		arch.getExtbus1().put(10);
+		arch.getPC().store();
+		// parametros da instrucao, a partir da posicao 11
+		arch.getMemory().getDataList()[11] = 1;
+		arch.getMemory().getDataList()[12] = 0;
+		arch.getExtbus1().put(5);
+		arch.getRegistersList().get(0).store();   // registrador 0
+		arch.getExtbus1().put(8);
+		arch.getRegistersList().get(1).store();   // registrador 1
+		arch.addRegReg();
+		arch.getRegistersList().get(0).read();
+		assertEquals(13, arch.getExtbus1().get());   // registrador 0
+		arch.getRegistersList().get(1).read();
+		assertEquals(8, arch.getExtbus1().get());   // registrador 1
+		assertEquals(0, arch.getFlags().getBit(0));   // zero
+		assertEquals(0, arch.getFlags().getBit(1));   // negativo
+		arch.getPC().read();
+		assertEquals(13, arch.getExtbus1().get());   // PC na proxima instrucao
+	}
+
+	@Test
+	public void testAddMemReg() {
+		// 5 (mem[40]) + 8 (reg0) = 13 em reg0; a memoria nao muda
+		Architecture arch = new Architecture();
+		// PC aponta para a posicao 10
+		arch.getExtbus1().put(10);
+		arch.getPC().store();
+		// parametros da instrucao, a partir da posicao 11
+		arch.getMemory().getDataList()[11] = 40;
+		arch.getMemory().getDataList()[12] = 0;
+		arch.getMemory().getDataList()[40] = 5;   // memoria[40]
+		arch.getExtbus1().put(8);
+		arch.getRegistersList().get(0).store();   // registrador 0
+		arch.addMemReg();
+		arch.getRegistersList().get(0).read();
+		assertEquals(13, arch.getExtbus1().get());   // registrador 0
+		assertEquals(5, arch.getMemory().getDataList()[40]);   // memoria[40]
+		assertEquals(0, arch.getFlags().getBit(0));   // zero
+		assertEquals(0, arch.getFlags().getBit(1));   // negativo
+		arch.getPC().read();
+		assertEquals(13, arch.getExtbus1().get());   // PC na proxima instrucao
+	}
+
+	@Test
+	public void testAddMemRegZero() {
+		// 5 (mem[40]) + (-5) (reg0) = 0; flag zero ligada
+		Architecture arch = new Architecture();
+		// PC aponta para a posicao 10
+		arch.getExtbus1().put(10);
+		arch.getPC().store();
+		// parametros da instrucao, a partir da posicao 11
+		arch.getMemory().getDataList()[11] = 40;
+		arch.getMemory().getDataList()[12] = 0;
+		arch.getMemory().getDataList()[40] = 5;   // memoria[40]
+		arch.getExtbus1().put(-5);
+		arch.getRegistersList().get(0).store();   // registrador 0
+		arch.addMemReg();
+		arch.getRegistersList().get(0).read();
+		assertEquals(0, arch.getExtbus1().get());   // registrador 0
+		assertEquals(5, arch.getMemory().getDataList()[40]);   // memoria[40]
+		assertEquals(1, arch.getFlags().getBit(0));   // zero
+		assertEquals(0, arch.getFlags().getBit(1));   // negativo
+		arch.getPC().read();
+		assertEquals(13, arch.getExtbus1().get());   // PC na proxima instrucao
+	}
+
+	@Test
+	public void testAddMemRegNegativo() {
+		// -9 (mem[40]) + 4 (reg0) = -5; flag negativo ligada
+		Architecture arch = new Architecture();
+		// PC aponta para a posicao 10
+		arch.getExtbus1().put(10);
+		arch.getPC().store();
+		// parametros da instrucao, a partir da posicao 11
+		arch.getMemory().getDataList()[11] = 40;
+		arch.getMemory().getDataList()[12] = 0;
+		arch.getMemory().getDataList()[40] = -9;   // memoria[40]
+		arch.getExtbus1().put(4);
+		arch.getRegistersList().get(0).store();   // registrador 0
+		arch.addMemReg();
+		arch.getRegistersList().get(0).read();
+		assertEquals(-5, arch.getExtbus1().get());   // registrador 0
+		assertEquals(-9, arch.getMemory().getDataList()[40]);   // memoria[40]
+		assertEquals(0, arch.getFlags().getBit(0));   // zero
+		assertEquals(1, arch.getFlags().getBit(1));   // negativo
+		arch.getPC().read();
+		assertEquals(13, arch.getExtbus1().get());   // PC na proxima instrucao
+	}
+
+	@Test
+	public void testAddMemRegOutroRegistrador() {
+		// destino reg1: reg0 nao pode ser alterado
+		Architecture arch = new Architecture();
+		// PC aponta para a posicao 10
+		arch.getExtbus1().put(10);
+		arch.getPC().store();
+		// parametros da instrucao, a partir da posicao 11
+		arch.getMemory().getDataList()[11] = 40;
+		arch.getMemory().getDataList()[12] = 1;
+		arch.getMemory().getDataList()[40] = 5;   // memoria[40]
+		arch.getExtbus1().put(100);
+		arch.getRegistersList().get(0).store();   // registrador 0
+		arch.getExtbus1().put(8);
+		arch.getRegistersList().get(1).store();   // registrador 1
+		arch.addMemReg();
+		arch.getRegistersList().get(1).read();
+		assertEquals(13, arch.getExtbus1().get());   // registrador 1
+		arch.getRegistersList().get(0).read();
+		assertEquals(100, arch.getExtbus1().get());   // registrador 0
+		assertEquals(5, arch.getMemory().getDataList()[40]);   // memoria[40]
+		assertEquals(0, arch.getFlags().getBit(0));   // zero
+		assertEquals(0, arch.getFlags().getBit(1));   // negativo
+		arch.getPC().read();
+		assertEquals(13, arch.getExtbus1().get());   // PC na proxima instrucao
+	}
+
+	@Test
+	public void testSubRegReg() {
+		// 5 (reg0) - 8 (reg1) = -3 em reg1; reg0 nao muda
+		Architecture arch = new Architecture();
+		// PC aponta para a posicao 10
+		arch.getExtbus1().put(10);
+		arch.getPC().store();
+		// parametros da instrucao, a partir da posicao 11
+		arch.getMemory().getDataList()[11] = 0;
+		arch.getMemory().getDataList()[12] = 1;
+		arch.getExtbus1().put(5);
+		arch.getRegistersList().get(0).store();   // registrador 0
+		arch.getExtbus1().put(8);
+		arch.getRegistersList().get(1).store();   // registrador 1
+		arch.subRegReg();
+		arch.getRegistersList().get(1).read();
+		assertEquals(-3, arch.getExtbus1().get());   // registrador 1
+		arch.getRegistersList().get(0).read();
+		assertEquals(5, arch.getExtbus1().get());   // registrador 0
+		assertEquals(0, arch.getFlags().getBit(0));   // zero
+		assertEquals(1, arch.getFlags().getBit(1));   // negativo
+		arch.getPC().read();
+		assertEquals(13, arch.getExtbus1().get());   // PC na proxima instrucao
+	}
+
+	@Test
+	public void testSubRegRegZero() {
+		// 5 (reg0) - 5 (reg1) = 0 em reg1; flag zero ligada
+		Architecture arch = new Architecture();
+		// PC aponta para a posicao 10
+		arch.getExtbus1().put(10);
+		arch.getPC().store();
+		// parametros da instrucao, a partir da posicao 11
+		arch.getMemory().getDataList()[11] = 0;
+		arch.getMemory().getDataList()[12] = 1;
+		arch.getExtbus1().put(5);
+		arch.getRegistersList().get(0).store();   // registrador 0
+		arch.getExtbus1().put(5);
+		arch.getRegistersList().get(1).store();   // registrador 1
+		arch.subRegReg();
+		arch.getRegistersList().get(1).read();
+		assertEquals(0, arch.getExtbus1().get());   // registrador 1
+		assertEquals(1, arch.getFlags().getBit(0));   // zero
+		assertEquals(0, arch.getFlags().getBit(1));   // negativo
+		arch.getPC().read();
+		assertEquals(13, arch.getExtbus1().get());   // PC na proxima instrucao
+	}
+
+	@Test
+	public void testSubRegRegPositivo() {
+		// 9 (reg0) - 4 (reg1) = 5: a ordem e regA - regB, e nao o contrario
+		Architecture arch = new Architecture();
+		// PC aponta para a posicao 10
+		arch.getExtbus1().put(10);
+		arch.getPC().store();
+		// parametros da instrucao, a partir da posicao 11
+		arch.getMemory().getDataList()[11] = 0;
+		arch.getMemory().getDataList()[12] = 1;
+		arch.getExtbus1().put(9);
+		arch.getRegistersList().get(0).store();   // registrador 0
+		arch.getExtbus1().put(4);
+		arch.getRegistersList().get(1).store();   // registrador 1
+		arch.subRegReg();
+		arch.getRegistersList().get(1).read();
+		assertEquals(5, arch.getExtbus1().get());   // registrador 1
+		assertEquals(0, arch.getFlags().getBit(0));   // zero
+		assertEquals(0, arch.getFlags().getBit(1));   // negativo
+		arch.getPC().read();
+		assertEquals(13, arch.getExtbus1().get());   // PC na proxima instrucao
+	}
+
+	@Test
+	public void testSubMemReg() {
+		// 20 (mem[40]) - 5 (reg0) = 15 em reg0; a memoria nao muda
+		Architecture arch = new Architecture();
+		// PC aponta para a posicao 10
+		arch.getExtbus1().put(10);
+		arch.getPC().store();
+		// parametros da instrucao, a partir da posicao 11
+		arch.getMemory().getDataList()[11] = 40;
+		arch.getMemory().getDataList()[12] = 0;
+		arch.getMemory().getDataList()[40] = 20;   // memoria[40]
+		arch.getExtbus1().put(5);
+		arch.getRegistersList().get(0).store();   // registrador 0
+		arch.subMemReg();
+		arch.getRegistersList().get(0).read();
+		assertEquals(15, arch.getExtbus1().get());   // registrador 0
+		assertEquals(20, arch.getMemory().getDataList()[40]);   // memoria[40]
+		assertEquals(0, arch.getFlags().getBit(0));   // zero
+		assertEquals(0, arch.getFlags().getBit(1));   // negativo
+		arch.getPC().read();
+		assertEquals(13, arch.getExtbus1().get());   // PC na proxima instrucao
+	}
+
+	@Test
+	public void testSubMemRegNegativo() {
+		// 5 (mem[40]) - 8 (reg0) = -3; flag negativo ligada
+		Architecture arch = new Architecture();
+		// PC aponta para a posicao 10
+		arch.getExtbus1().put(10);
+		arch.getPC().store();
+		// parametros da instrucao, a partir da posicao 11
+		arch.getMemory().getDataList()[11] = 40;
+		arch.getMemory().getDataList()[12] = 0;
+		arch.getMemory().getDataList()[40] = 5;   // memoria[40]
+		arch.getExtbus1().put(8);
+		arch.getRegistersList().get(0).store();   // registrador 0
+		arch.subMemReg();
+		arch.getRegistersList().get(0).read();
+		assertEquals(-3, arch.getExtbus1().get());   // registrador 0
+		assertEquals(5, arch.getMemory().getDataList()[40]);   // memoria[40]
+		assertEquals(0, arch.getFlags().getBit(0));   // zero
+		assertEquals(1, arch.getFlags().getBit(1));   // negativo
+		arch.getPC().read();
+		assertEquals(13, arch.getExtbus1().get());   // PC na proxima instrucao
+	}
+
+	@Test
+	public void testSubMemRegZero() {
+		// 7 (mem[40]) - 7 (reg0) = 0; flag zero ligada
+		Architecture arch = new Architecture();
+		// PC aponta para a posicao 10
+		arch.getExtbus1().put(10);
+		arch.getPC().store();
+		// parametros da instrucao, a partir da posicao 11
+		arch.getMemory().getDataList()[11] = 40;
+		arch.getMemory().getDataList()[12] = 0;
+		arch.getMemory().getDataList()[40] = 7;   // memoria[40]
+		arch.getExtbus1().put(7);
+		arch.getRegistersList().get(0).store();   // registrador 0
+		arch.subMemReg();
+		arch.getRegistersList().get(0).read();
+		assertEquals(0, arch.getExtbus1().get());   // registrador 0
+		assertEquals(7, arch.getMemory().getDataList()[40]);   // memoria[40]
+		assertEquals(1, arch.getFlags().getBit(0));   // zero
+		assertEquals(0, arch.getFlags().getBit(1));   // negativo
+		arch.getPC().read();
+		assertEquals(13, arch.getExtbus1().get());   // PC na proxima instrucao
+	}
+
+	@Test
+	public void testSubRegMem() {
+		// 5 (reg0) - 9 (mem[40]) = -4 gravado em mem[40]; reg0 e mem[41] nao mudam
+		Architecture arch = new Architecture();
+		// PC aponta para a posicao 10
+		arch.getExtbus1().put(10);
+		arch.getPC().store();
+		// parametros da instrucao, a partir da posicao 11
+		arch.getMemory().getDataList()[11] = 0;
+		arch.getMemory().getDataList()[12] = 40;
+		arch.getMemory().getDataList()[40] = 9;   // memoria[40]
+		arch.getMemory().getDataList()[41] = 77;   // memoria[41]
+		arch.getExtbus1().put(5);
+		arch.getRegistersList().get(0).store();   // registrador 0
+		arch.subRegMem();
+		arch.getRegistersList().get(0).read();
+		assertEquals(5, arch.getExtbus1().get());   // registrador 0
+		assertEquals(-4, arch.getMemory().getDataList()[40]);   // memoria[40]
+		assertEquals(77, arch.getMemory().getDataList()[41]);   // memoria[41]
+		assertEquals(0, arch.getFlags().getBit(0));   // zero
+		assertEquals(1, arch.getFlags().getBit(1));   // negativo
+		arch.getPC().read();
+		assertEquals(13, arch.getExtbus1().get());   // PC na proxima instrucao
+	}
+
+	@Test
+	public void testSubRegMemZero() {
+		// 6 (reg0) - 6 (mem[40]) = 0 em mem[40]; flag zero ligada
+		Architecture arch = new Architecture();
+		// PC aponta para a posicao 10
+		arch.getExtbus1().put(10);
+		arch.getPC().store();
+		// parametros da instrucao, a partir da posicao 11
+		arch.getMemory().getDataList()[11] = 0;
+		arch.getMemory().getDataList()[12] = 40;
+		arch.getMemory().getDataList()[40] = 6;   // memoria[40]
+		arch.getExtbus1().put(6);
+		arch.getRegistersList().get(0).store();   // registrador 0
+		arch.subRegMem();
+		arch.getRegistersList().get(0).read();
+		assertEquals(6, arch.getExtbus1().get());   // registrador 0
+		assertEquals(0, arch.getMemory().getDataList()[40]);   // memoria[40]
+		assertEquals(1, arch.getFlags().getBit(0));   // zero
+		assertEquals(0, arch.getFlags().getBit(1));   // negativo
+		arch.getPC().read();
+		assertEquals(13, arch.getExtbus1().get());   // PC na proxima instrucao
+	}
+
+	@Test
+	public void testSubRegMemPositivo() {
+		// 10 (reg0) - 3 (mem[40]) = 7 em mem[40]
+		Architecture arch = new Architecture();
+		// PC aponta para a posicao 10
+		arch.getExtbus1().put(10);
+		arch.getPC().store();
+		// parametros da instrucao, a partir da posicao 11
+		arch.getMemory().getDataList()[11] = 0;
+		arch.getMemory().getDataList()[12] = 40;
+		arch.getMemory().getDataList()[40] = 3;   // memoria[40]
+		arch.getExtbus1().put(10);
+		arch.getRegistersList().get(0).store();   // registrador 0
+		arch.subRegMem();
+		arch.getRegistersList().get(0).read();
+		assertEquals(10, arch.getExtbus1().get());   // registrador 0
+		assertEquals(7, arch.getMemory().getDataList()[40]);   // memoria[40]
+		assertEquals(0, arch.getFlags().getBit(0));   // zero
+		assertEquals(0, arch.getFlags().getBit(1));   // negativo
+		arch.getPC().read();
+		assertEquals(13, arch.getExtbus1().get());   // PC na proxima instrucao
+	}
+
+	@Test
+	public void testSubRegMemNaoDeixaEscritaPendente() {
+		// depois do microcodigo, uma gravacao normal na memoria deve funcionar
+		Architecture arch = new Architecture();
+		// PC aponta para a posicao 10
+		arch.getExtbus1().put(10);
+		arch.getPC().store();
+		// parametros da instrucao, a partir da posicao 11
+		arch.getMemory().getDataList()[11] = 0;
+		arch.getMemory().getDataList()[12] = 40;
+		arch.getMemory().getDataList()[40] = 9;   // memoria[40]
+		arch.getExtbus1().put(5);
+		arch.getRegistersList().get(0).store();   // registrador 0
+		arch.subRegMem();
+		// uma gravacao normal na memoria (endereco e depois dado) nao pode ficar pendente
+		arch.getExtbus1().put(41);
+		arch.getMemory().store();
+		arch.getExtbus1().put(123);
+		arch.getMemory().store();
+		arch.getRegistersList().get(0).read();
+		assertEquals(5, arch.getExtbus1().get());   // registrador 0
+		assertEquals(-4, arch.getMemory().getDataList()[40]);   // memoria[40]
+		assertEquals(123, arch.getMemory().getDataList()[41]);   // memoria[41]
+		assertEquals(0, arch.getFlags().getBit(0));   // zero
+		assertEquals(1, arch.getFlags().getBit(1));   // negativo
+		arch.getPC().read();
+		assertEquals(13, arch.getExtbus1().get());   // PC na proxima instrucao
+	}
+
+	@Test
+	public void testSubImmReg() {
+		// 20 (imediato) - 5 (reg0) = 15 em reg0
+		Architecture arch = new Architecture();
+		// PC aponta para a posicao 10
+		arch.getExtbus1().put(10);
+		arch.getPC().store();
+		// parametros da instrucao, a partir da posicao 11
+		arch.getMemory().getDataList()[11] = 20;
+		arch.getMemory().getDataList()[12] = 0;
+		arch.getExtbus1().put(5);
+		arch.getRegistersList().get(0).store();   // registrador 0
+		arch.subImmReg();
+		arch.getRegistersList().get(0).read();
+		assertEquals(15, arch.getExtbus1().get());   // registrador 0
+		assertEquals(0, arch.getFlags().getBit(0));   // zero
+		assertEquals(0, arch.getFlags().getBit(1));   // negativo
+		arch.getPC().read();
+		assertEquals(13, arch.getExtbus1().get());   // PC na proxima instrucao
+	}
+
+	@Test
+	public void testSubImmRegNegativo() {
+		// 3 (imediato) - 8 (reg0) = -5; flag negativo ligada
+		Architecture arch = new Architecture();
+		// PC aponta para a posicao 10
+		arch.getExtbus1().put(10);
+		arch.getPC().store();
+		// parametros da instrucao, a partir da posicao 11
+		arch.getMemory().getDataList()[11] = 3;
+		arch.getMemory().getDataList()[12] = 0;
+		arch.getExtbus1().put(8);
+		arch.getRegistersList().get(0).store();   // registrador 0
+		arch.subImmReg();
+		arch.getRegistersList().get(0).read();
+		assertEquals(-5, arch.getExtbus1().get());   // registrador 0
+		assertEquals(0, arch.getFlags().getBit(0));   // zero
+		assertEquals(1, arch.getFlags().getBit(1));   // negativo
+		arch.getPC().read();
+		assertEquals(13, arch.getExtbus1().get());   // PC na proxima instrucao
+	}
+
+	@Test
+	public void testSubImmRegZero() {
+		// 4 (imediato) - 4 (reg0) = 0; flag zero ligada
+		Architecture arch = new Architecture();
+		// PC aponta para a posicao 10
+		arch.getExtbus1().put(10);
+		arch.getPC().store();
+		// parametros da instrucao, a partir da posicao 11
+		arch.getMemory().getDataList()[11] = 4;
+		arch.getMemory().getDataList()[12] = 0;
+		arch.getExtbus1().put(4);
+		arch.getRegistersList().get(0).store();   // registrador 0
+		arch.subImmReg();
+		arch.getRegistersList().get(0).read();
+		assertEquals(0, arch.getExtbus1().get());   // registrador 0
+		assertEquals(1, arch.getFlags().getBit(0));   // zero
+		assertEquals(0, arch.getFlags().getBit(1));   // negativo
+		arch.getPC().read();
+		assertEquals(13, arch.getExtbus1().get());   // PC na proxima instrucao
+	}
+
+	@Test
+	public void testSubImmRegImediatoNegativo() {
+		// -2 (imediato) - 5 (reg0) = -7
+		Architecture arch = new Architecture();
+		// PC aponta para a posicao 10
+		arch.getExtbus1().put(10);
+		arch.getPC().store();
+		// parametros da instrucao, a partir da posicao 11
+		arch.getMemory().getDataList()[11] = -2;
+		arch.getMemory().getDataList()[12] = 0;
+		arch.getExtbus1().put(5);
+		arch.getRegistersList().get(0).store();   // registrador 0
+		arch.subImmReg();
+		arch.getRegistersList().get(0).read();
+		assertEquals(-7, arch.getExtbus1().get());   // registrador 0
+		assertEquals(0, arch.getFlags().getBit(0));   // zero
+		assertEquals(1, arch.getFlags().getBit(1));   // negativo
+		arch.getPC().read();
+		assertEquals(13, arch.getExtbus1().get());   // PC na proxima instrucao
+	}
+
+	@Test
+	public void testIncReg() {
+		// 5 (reg0) + 1 = 6; reg1 nao muda; PC avanca so um parametro
+		Architecture arch = new Architecture();
+		// PC aponta para a posicao 10
+		arch.getExtbus1().put(10);
+		arch.getPC().store();
+		// parametros da instrucao, a partir da posicao 11
+		arch.getMemory().getDataList()[11] = 0;
+		arch.getExtbus1().put(5);
+		arch.getRegistersList().get(0).store();   // registrador 0
+		arch.getExtbus1().put(50);
+		arch.getRegistersList().get(1).store();   // registrador 1
+		arch.incReg();
+		arch.getRegistersList().get(0).read();
+		assertEquals(6, arch.getExtbus1().get());   // registrador 0
+		arch.getRegistersList().get(1).read();
+		assertEquals(50, arch.getExtbus1().get());   // registrador 1
+		assertEquals(0, arch.getFlags().getBit(0));   // zero
+		assertEquals(0, arch.getFlags().getBit(1));   // negativo
+		arch.getPC().read();
+		assertEquals(12, arch.getExtbus1().get());   // PC na proxima instrucao
+	}
+
+	@Test
+	public void testIncRegZero() {
+		// -1 (reg0) + 1 = 0; flag zero ligada
+		Architecture arch = new Architecture();
+		// PC aponta para a posicao 10
+		arch.getExtbus1().put(10);
+		arch.getPC().store();
+		// parametros da instrucao, a partir da posicao 11
+		arch.getMemory().getDataList()[11] = 0;
+		arch.getExtbus1().put(-1);
+		arch.getRegistersList().get(0).store();   // registrador 0
+		arch.incReg();
+		arch.getRegistersList().get(0).read();
+		assertEquals(0, arch.getExtbus1().get());   // registrador 0
+		assertEquals(1, arch.getFlags().getBit(0));   // zero
+		assertEquals(0, arch.getFlags().getBit(1));   // negativo
+		arch.getPC().read();
+		assertEquals(12, arch.getExtbus1().get());   // PC na proxima instrucao
+	}
+
+	@Test
+	public void testIncRegNegativo() {
+		// -5 (reg0) + 1 = -4; flag negativo ligada
+		Architecture arch = new Architecture();
+		// PC aponta para a posicao 10
+		arch.getExtbus1().put(10);
+		arch.getPC().store();
+		// parametros da instrucao, a partir da posicao 11
+		arch.getMemory().getDataList()[11] = 0;
+		arch.getExtbus1().put(-5);
+		arch.getRegistersList().get(0).store();   // registrador 0
+		arch.incReg();
+		arch.getRegistersList().get(0).read();
+		assertEquals(-4, arch.getExtbus1().get());   // registrador 0
+		assertEquals(0, arch.getFlags().getBit(0));   // zero
+		assertEquals(1, arch.getFlags().getBit(1));   // negativo
+		arch.getPC().read();
+		assertEquals(12, arch.getExtbus1().get());   // PC na proxima instrucao
+	}
+
+	@Test
+	public void testIncRegOutroRegistrador() {
+		// inc %reg1: reg0 nao pode ser alterado
+		Architecture arch = new Architecture();
+		// PC aponta para a posicao 10
+		arch.getExtbus1().put(10);
+		arch.getPC().store();
+		// parametros da instrucao, a partir da posicao 11
+		arch.getMemory().getDataList()[11] = 1;
+		arch.getExtbus1().put(100);
+		arch.getRegistersList().get(0).store();   // registrador 0
+		arch.getExtbus1().put(7);
+		arch.getRegistersList().get(1).store();   // registrador 1
+		arch.incReg();
+		arch.getRegistersList().get(1).read();
+		assertEquals(8, arch.getExtbus1().get());   // registrador 1
+		arch.getRegistersList().get(0).read();
+		assertEquals(100, arch.getExtbus1().get());   // registrador 0
+		assertEquals(0, arch.getFlags().getBit(0));   // zero
+		assertEquals(0, arch.getFlags().getBit(1));   // negativo
+		arch.getPC().read();
+		assertEquals(12, arch.getExtbus1().get());   // PC na proxima instrucao
+	}
+	
+	@Test
 	public void testSub() {
 		Architecture arch = new Architecture();
 		
