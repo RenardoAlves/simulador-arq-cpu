@@ -42,6 +42,7 @@ public class testAssembler {
 		//second test: sub
 		returnedObj = new ArrayList<>();
 		ass = new Assembler();
+		commandLine = new String[3];
 		commandLine[0] = "sub";
 		commandLine[1] = "variable";
 		ass.proccessCommand(commandLine);
@@ -53,6 +54,7 @@ public class testAssembler {
 		//third test: jmp
 		returnedObj = new ArrayList<>();
 		ass = new Assembler();
+		commandLine = new String[3];
 		commandLine[0] = "jmp";
 		commandLine[1] = "label";
 		ass.proccessCommand(commandLine);
@@ -64,6 +66,7 @@ public class testAssembler {
 		//fourth test: jz
 		returnedObj = new ArrayList<>();
 		ass = new Assembler();
+		commandLine = new String[3];
 		commandLine[0] = "jz";
 		commandLine[1] = "label";
 		ass.proccessCommand(commandLine);
@@ -75,6 +78,7 @@ public class testAssembler {
 		//fifth test: jn
 		returnedObj = new ArrayList<>();
 		ass = new Assembler();
+		commandLine = new String[3];
 		commandLine[0] = "jn";
 		commandLine[1] = "label";
 		ass.proccessCommand(commandLine);
@@ -86,6 +90,7 @@ public class testAssembler {
 		//sixth test: read
 		returnedObj = new ArrayList<>();
 		ass = new Assembler();
+		commandLine = new String[3];
 		commandLine[0] = "read";
 		commandLine[1] = "address";
 		ass.proccessCommand(commandLine);
@@ -97,6 +102,7 @@ public class testAssembler {
 		//seventh test: store
 		returnedObj = new ArrayList<>();
 		ass = new Assembler();
+		commandLine = new String[3];
 		commandLine[0] = "store";
 		commandLine[1] = "address";
 		ass.proccessCommand(commandLine);
@@ -108,6 +114,7 @@ public class testAssembler {
 		//eighth test: ldi
 		returnedObj = new ArrayList<>();
 		ass = new Assembler();
+		commandLine = new String[3];
 		commandLine[0] = "ldi";
 		commandLine[1] = "40";
 		ass.proccessCommand(commandLine);
@@ -119,6 +126,7 @@ public class testAssembler {
 		//nineth test: inc
 		returnedObj = new ArrayList<>();
 		ass = new Assembler();
+		commandLine = new String[3];
 		commandLine[0] = "inc";
 		commandLine[1] = "address";
 		ass.proccessCommand(commandLine);
@@ -129,6 +137,7 @@ public class testAssembler {
 		//tenth test: move %regA %regB
 		returnedObj = new ArrayList<>();
 		ass = new Assembler();
+		commandLine = new String[3];
 		commandLine[0] = "move";
 		commandLine[1] = "%REG0";
 		commandLine[2] = "%REG1";
@@ -152,6 +161,7 @@ public class testAssembler {
 		//let's start!!!
 		returnedObj = new ArrayList<>();
 		ass = new Assembler();
+		commandLine = new String[3];
 		commandLine[0] = "sub";
 		commandLine[1] = "adr1";
 		ass.proccessCommand(commandLine);
@@ -675,6 +685,65 @@ public class testAssembler {
 		assertEquals("10", ass.getExecProgram().get(6));
 		assertEquals("127", ass.getExecProgram().get(7));
 		assertEquals("1", ass.getExecProgram().get(8));
+	}
+
+	@Test
+	public void testMathAndIncFormats() {
+		Assembler ass = new Assembler();
+
+		// addRegReg: add %REG0 %REG1 (opcode 13)
+		ass.proccessCommand(new String[] { "add", "%REG0", "%REG1" });
+		assertEquals("13", ass.getObjProgram().get(0));
+		assertEquals("%REG0", ass.getObjProgram().get(1));
+		assertEquals("%REG1", ass.getObjProgram().get(2));
+		assertEquals(3, ass.getObjProgram().size());
+
+		// addMemReg: add x %REG0 (opcode 14)
+		ass = new Assembler();
+		ass.proccessCommand(new String[] { "add", "x", "%REG0" });
+		assertEquals("14", ass.getObjProgram().get(0));
+		assertEquals("&x", ass.getObjProgram().get(1));
+		assertEquals("%REG0", ass.getObjProgram().get(2));
+		assertEquals(3, ass.getObjProgram().size());
+
+		// subRegReg: sub %REG1 %REG0 (opcode 15)
+		ass = new Assembler();
+		ass.proccessCommand(new String[] { "sub", "%REG1", "%REG0" });
+		assertEquals("15", ass.getObjProgram().get(0));
+		assertEquals("%REG1", ass.getObjProgram().get(1));
+		assertEquals("%REG0", ass.getObjProgram().get(2));
+		assertEquals(3, ass.getObjProgram().size());
+
+		// subMemReg: sub x %REG0 (opcode 16)
+		ass = new Assembler();
+		ass.proccessCommand(new String[] { "sub", "x", "%REG0" });
+		assertEquals("16", ass.getObjProgram().get(0));
+		assertEquals("&x", ass.getObjProgram().get(1));
+		assertEquals("%REG0", ass.getObjProgram().get(2));
+		assertEquals(3, ass.getObjProgram().size());
+
+		// subRegMem: sub %REG0 x (opcode 17)
+		ass = new Assembler();
+		ass.proccessCommand(new String[] { "sub", "%REG0", "x" });
+		assertEquals("17", ass.getObjProgram().get(0));
+		assertEquals("%REG0", ass.getObjProgram().get(1));
+		assertEquals("&x", ass.getObjProgram().get(2));
+		assertEquals(3, ass.getObjProgram().size());
+
+		// subImmReg: sub 5 %REG0 (opcode 18)
+		ass = new Assembler();
+		ass.proccessCommand(new String[] { "sub", "5", "%REG0" });
+		assertEquals("18", ass.getObjProgram().get(0));
+		assertEquals("5", ass.getObjProgram().get(1));
+		assertEquals("%REG0", ass.getObjProgram().get(2));
+		assertEquals(3, ass.getObjProgram().size());
+
+		// incReg: inc %REG0 (opcode 19)
+		ass = new Assembler();
+		ass.proccessCommand(new String[] { "inc", "%REG0" });
+		assertEquals("19", ass.getObjProgram().get(0));
+		assertEquals("%REG0", ass.getObjProgram().get(1));
+		assertEquals(2, ass.getObjProgram().size());
 	}
 
 	//@Test

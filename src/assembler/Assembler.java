@@ -195,6 +195,33 @@ public class Assembler {
 			parameter = tokens[1];
 			parameter2 = tokens[2];
 		}
+		if (commandNumber == 13) { //must to proccess an addRegReg command
+			parameter = tokens[1];
+			parameter2 = tokens[2];
+		}
+		if (commandNumber == 14) { //must to proccess an addMemReg command
+			parameter = "&"+tokens[1];
+			parameter2 = tokens[2];
+		}
+		if (commandNumber == 15) { //must to proccess an subRegReg command
+			parameter = tokens[1];
+			parameter2 = tokens[2];
+		}
+		if (commandNumber == 16) { //must to proccess an subMemReg command
+			parameter = "&"+tokens[1];
+			parameter2 = tokens[2];
+		}
+		if (commandNumber == 17) { //must to proccess an subRegMem command
+			parameter = tokens[1];
+			parameter2 = "&"+tokens[2];
+		}
+		if (commandNumber == 18) { //must to proccess an subImmReg command
+			parameter = tokens[1];
+			parameter2 = tokens[2];
+		}
+		if (commandNumber == 19) { //must to proccess an incReg command
+			parameter = tokens[1];
+		}
 		objProgram.add(Integer.toString(commandNumber));
 		if (!parameter.isEmpty()) {
 			objProgram.add(parameter);
@@ -214,12 +241,61 @@ public class Assembler {
 	 * @return
 	 */
 	private int findCommandNumber(String[] tokens) {
+		if ("add".equals(tokens[0]) && tokens.length >= 3 && tokens[2] != null) {
+			return proccessAdd(tokens);
+		}
+		if ("sub".equals(tokens[0]) && tokens.length >= 3 && tokens[2] != null) {
+			return proccessSub(tokens);
+		}
+		if ("inc".equals(tokens[0]) && tokens.length >= 2 && tokens[1] != null && tokens[1].startsWith("%")) {
+			return commands.indexOf("incReg");
+		}
 		int p = commands.indexOf(tokens[0]);
 		if (p<0){ //the command isn't in the list. So it must have multiple formats
 			if ("move".equals(tokens[0])) //the command is a move
 				p = proccessMove(tokens);
 		}
 		return p;
+	}
+
+	/**
+	 * Processes add commands with 2 operands (addRegReg, addMemReg).
+	 * @param tokens
+	 * @return command id or -1 if invalid
+	 */
+	private int proccessAdd(String[] tokens) {
+		String p1 = tokens[1];
+		String p2 = tokens[2];
+		if (p1.startsWith("%") && p2.startsWith("%")) {
+			return commands.indexOf("addRegReg");
+		}
+		if (!p1.startsWith("%") && !isInteger(p1) && p2.startsWith("%")) {
+			return commands.indexOf("addMemReg");
+		}
+		return -1;
+	}
+
+	/**
+	 * Processes sub commands with 2 operands (subRegReg, subMemReg, subRegMem, subImmReg).
+	 * @param tokens
+	 * @return command id or -1 if invalid
+	 */
+	private int proccessSub(String[] tokens) {
+		String p1 = tokens[1];
+		String p2 = tokens[2];
+		if (p1.startsWith("%") && p2.startsWith("%")) {
+			return commands.indexOf("subRegReg");
+		}
+		if (p1.startsWith("%") && !p2.startsWith("%") && !isInteger(p2)) {
+			return commands.indexOf("subRegMem");
+		}
+		if (!p1.startsWith("%") && p2.startsWith("%")) {
+			if (isInteger(p1)) {
+				return commands.indexOf("subImmReg");
+			}
+			return commands.indexOf("subMemReg");
+		}
+		return -1;
 	}
 
 	/**
