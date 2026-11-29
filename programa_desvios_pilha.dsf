@@ -1,0 +1,52 @@
+a
+b
+res
+move 4 %REG0
+move %REG0 a
+move 3 %REG1
+move %REG1 b
+call mult
+move res %REG0
+move 12 %REG1
+jeq %REG0 %REG1 okmult
+move 99 %REG3
+jmp fim
+okmult:
+move 5 %REG2
+sub 5 %REG2
+jnz zero
+move 98 %REG3
+jmp fim
+zero:
+move 2 %REG2
+sub %REG2 %REG1
+jn negativo
+move 97 %REG3
+jmp fim
+negativo:
+sub a %REG2
+sub %REG2 res
+add res %REG2
+inc %REG2
+move %REG2 %REG3
+add %REG2 %REG3
+ret
+jmp fim
+mult:
+move 0 %REG0
+move 0 %REG1
+move b %REG2
+laco:
+jgt %REG2 %REG1 corpo
+jmp fimmult
+corpo:
+call somaa
+inc %REG1
+jmp laco
+fimmult:
+move %REG0 res
+ret
+somaa:
+add a %REG0
+ret
+fim:

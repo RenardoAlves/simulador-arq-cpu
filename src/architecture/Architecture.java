@@ -71,6 +71,24 @@ public class Architecture {
 		demux = new Demux(); //this bus is used only for multiple register operations
 
 		fillCommandsList();
+		//sem variáveis declaradas, a pilha começa na última posição da memória.
+		//O carregador (readExec) ajusta isso para logo abaixo das variáveis do programa.
+		initStack(memorySize-1);
+	}
+
+	/**
+	 * Inicializa a pilha vazia: StkBOT e StkTOP apontam para o mesmo endereço.
+	 * StkBOT aponta para a posição imediatamente anterior à da última variável alocada.
+	 * StkTOP começa igual a StkBOT e é "recuado" a cada call (a pilha cresce para baixo).
+	 * Usado na criação da arquitetura e pelo carregador (readExec), como um loader de SO
+	 * que prepara o ponteiro de pilha antes de executar o programa.
+	 * @param bottom endereço do fundo da pilha
+	 */
+	public void initStack(int bottom) {
+		intbus2.put(bottom);
+		StkBOT.internalStore();
+		StkTOP.internalStore();
+		intbus2.put(0); //deixa o barramento limpo
 	}
 
 	/**
@@ -192,6 +210,11 @@ public class Architecture {
 			moveMemReg mem regA (regA <- memória[mem])
 			moveRegMem regA mem (memória[mem] <- regA)
 			moveImmReg imm regA (regA <- immediate)
+			jnz addr (se última operação = 0 então pc <- addr)   [conforme o enunciado]
+			jeq regA regB addr (se regA == regB então pc <- addr)
+			jgt regA regB addr (se regA > regB então pc <- addr)
+			call addr (push(endereço de retorno); pc <- addr)
+			ret (pc <- pop())
 	 */
 
 	/**
@@ -219,6 +242,11 @@ public class Architecture {
 		commandsList.add("subRegMem");  //17
 		commandsList.add("subImmReg");  //18
 		commandsList.add("incReg");  	//19
+		commandsList.add("jnz");        //20
+		commandsList.add("jeq");        //21
+		commandsList.add("jgt");        //22
+		commandsList.add("call");       //23
+		commandsList.add("ret");        //24
 	}
 
 
@@ -1084,6 +1112,360 @@ public class Architecture {
 		PC.internalStore(); //now PC points to the next instruction. We go back to the FETCH status.
 	}
 
+	/*
+	 * =====================================================================
+	 *                       DESVIOS E PILHA
+	 * =====================================================================
+	 * Nenhum microprograma abaixo usa if, for, while ou chamada de função de
+	 * software: são apenas sequências de operações sobre os componentes.
+	 * As decisões condicionais usam a memória de status (2 posições):
+	 *   - os dois destinos possíveis são gravados nas posições 0 e 1;
+	 *   - o bit de Flags (0 ou 1) é colocado no extbus1 e escolhe a posição;
+	 *   - o valor escolhido vai para o PC (ou para onde for necessário).
+	 * Flags: bit 0 = ZERO, bit 1 = NEGATIVO.
+	 */
+
+	/**
+	 * This method implements the microprogram for
+	 * 					jnz <mem>
+	 * In the machine language this command number is 20, and the address is in the position next to him
+	 *
+	 * Semântica (conforme o enunciado): se a última operação deu 0 então PC <- mem.
+	 * Ou seja, desvia quando o bit ZERO de Flags vale 1.
+	 * (Se o professor confirmar que jnz é "desvia se NÃO zero", basta trocar
+	 * storeIn1/storeIn0 de lugar nos passos 8 e 13.)
+	 *
+	 * 1. pc -> intbus2 //PC.internalRead()
+	 * 2. ula(1) <- intbus2 //ula.internalStore(1)
+	 * 3. ula incs
+	 * 4. ula(1) -> intbus2 //ula.internalRead(1)
+	 * 5. pc <- intbus2 //PC.internalStore() now PC points to the parameter
+	 * 6. pc -> extbus1 //PC.read()
+	 * 7. memory -> extbus1 //memory.read() the target address is in the external bus
+	 * 8. statusMemory(1) <- extbus1 //target: used when ZERO = 1
+	 * 9. ula incs //ula(1) = parameter address + 1
+	 * 10. ula(1) -> intbus2 //ula.internalRead(1)
+	 * 11. pc <- intbus2 //PC.internalStore() now PC points to the next instruction
+	 * 12. pc -> extbus1 //PC.read()
+	 * 13. statusMemory(0) <- extbus1 //next instruction: used when ZERO = 0
+	 * 14. Flags(ZERO) -> extbus1
+	 * 15. statusMemory -> extbus1 //statusMemory.read() returns the address chosen by the flag
+	 * 16. pc <- extbus1 //PC.store()
+	 */
+	public void jnz() {
+		PC.internalRead();
+		ula.internalStore(1);
+		ula.inc();
+		ula.internalRead(1);
+		PC.internalStore();            //PC aponta para o parâmetro (endereço alvo)
+		PC.read();
+		memory.read();                 //extbus1 <- endereço alvo
+		statusMemory.storeIn1();       //posição 1 (ZERO=1): desvia para o alvo
+		ula.inc();
+		ula.internalRead(1);
+		PC.internalStore();            //PC aponta para a próxima instrução
+		PC.read();                     //extbus1 <- próxima instrução
+		statusMemory.storeIn0();       //posição 0 (ZERO=0): segue em frente
+		extbus1.put(Flags.getBit(0));  //o bit ZERO seleciona a posição da memória de status
+		statusMemory.read();           //extbus1 <- endereço escolhido
+		PC.store();                    //PC <- endereço escolhido
+	}
+
+	/**
+	 * This method implements the microprogram for
+	 * 					jeq %<regA> %<regB> <mem>
+	 * In the machine language this command number is 21.
+	 * The parameters (regA id, regB id and mem) are in the 3 positions next to him.
+	 *
+	 * Se RegA == RegB então PC <- mem; senão PC aponta para a próxima instrução.
+	 * A comparação é feita pela ULA: RegA - RegB. Se o resultado é 0, o bit ZERO
+	 * de Flags vale 1 e seleciona o alvo na memória de status.
+	 * Os registradores RegA e RegB NÃO são alterados. Flags fica com o resultado
+	 * de RegA - RegB (como uma instrução de comparação).
+	 *
+	 * 1-5. PC++ (PC aponta para o 1º parâmetro: id de RegA)
+	 * 6. pc -> extbus1; memory -> extbus1 //id de RegA no barramento externo
+	 * 7. demux <- extbus1 //seleciona RegA
+	 * 8. RegA -> intbus1 //registersInternalRead()
+	 * 9. ula(0) <- intbus1 //ula.store(0)
+	 * 10-14. PC++ (PC aponta para o 2º parâmetro: id de RegB)
+	 * 15. pc -> extbus1; memory -> extbus1 //id de RegB
+	 * 16. demux <- extbus1 //seleciona RegB
+	 * 17. RegB -> intbus1
+	 * 18. ula(1) <- intbus1
+	 * 19. ula subs //ula(1) <- RegA - RegB
+	 * 20. ula(1) -> intbus1
+	 * 21. ChangeFlags //ZERO = 1 se RegA == RegB
+	 * 22-26. PC++ (PC aponta para o 3º parâmetro: endereço alvo)
+	 * 27. pc -> extbus1; memory -> extbus1 //endereço alvo
+	 * 28. statusMemory(1) <- extbus1
+	 * 29. ula incs; ula(1) -> intbus2; pc <- intbus2 //PC aponta para a próxima instrução
+	 * 30. pc -> extbus1; statusMemory(0) <- extbus1
+	 * 31. Flags(ZERO) -> extbus1; statusMemory -> extbus1; pc <- extbus1
+	 */
+	public void jeq() {
+		//1º parâmetro: id de RegA
+		PC.internalRead();
+		ula.internalStore(1);
+		ula.inc();
+		ula.internalRead(1);
+		PC.internalStore();            //PC aponta para o id de RegA
+		PC.read();
+		memory.read();                 //extbus1 <- id de RegA
+		demux.setValue(extbus1.get()); //seleciona RegA
+		registersInternalRead();       //intbus1 <- RegA
+		ula.store(0);                  //ULA(0) <- RegA
+		//2º parâmetro: id de RegB
+		PC.internalRead();
+		ula.internalStore(1);
+		ula.inc();
+		ula.internalRead(1);
+		PC.internalStore();            //PC aponta para o id de RegB
+		PC.read();
+		memory.read();                 //extbus1 <- id de RegB
+		demux.setValue(extbus1.get()); //seleciona RegB
+		registersInternalRead();       //intbus1 <- RegB
+		ula.store(1);                  //ULA(1) <- RegB
+		//comparação
+		ula.sub();                     //ULA(1) <- RegA - RegB
+		ula.read(1);                   //intbus1 <- RegA - RegB
+		setStatusFlags(intbus1.get()); //ZERO = 1 se RegA == RegB
+		//3º parâmetro: endereço alvo
+		PC.internalRead();
+		ula.internalStore(1);
+		ula.inc();
+		ula.internalRead(1);
+		PC.internalStore();            //PC aponta para o endereço alvo
+		PC.read();
+		memory.read();                 //extbus1 <- endereço alvo
+		statusMemory.storeIn1();       //posição 1 (ZERO=1, iguais): desvia
+		ula.inc();
+		ula.internalRead(1);
+		PC.internalStore();            //PC aponta para a próxima instrução
+		PC.read();
+		statusMemory.storeIn0();       //posição 0 (ZERO=0, diferentes): segue
+		extbus1.put(Flags.getBit(0));  //o bit ZERO seleciona a posição
+		statusMemory.read();           //extbus1 <- endereço escolhido
+		PC.store();                    //PC <- endereço escolhido
+	}
+
+	/**
+	 * This method implements the microprogram for
+	 * 					jgt %<regA> %<regB> <mem>
+	 * In the machine language this command number is 22.
+	 * The parameters (regA id, regB id and mem) are in the 3 positions next to him.
+	 *
+	 * Se RegA > RegB então PC <- mem; senão PC aponta para a próxima instrução.
+	 * Ideia: RegA > RegB  <=>  RegB - RegA < 0. Então a ULA calcula RegB - RegA
+	 * e o bit NEGATIVO de Flags seleciona o alvo na memória de status.
+	 * Como a ULA faz ULA(1) <- ULA(0) - ULA(1), precisamos de RegB em ULA(0) e RegA em ULA(1).
+	 * RegA é lido primeiro e guardado em ULA(0) (ULA(1) é usada para incrementar o PC);
+	 * depois ele é copiado de ULA(0) para ULA(1) pelo intbus1, liberando ULA(0) para RegB.
+	 * Os registradores RegA e RegB NÃO são alterados. Flags fica com o resultado de RegB - RegA.
+	 *
+	 * 1-5. PC++ (PC aponta para o id de RegA)
+	 * 6. pc -> extbus1; memory -> extbus1; demux <- extbus1 //seleciona RegA
+	 * 7. RegA -> intbus1; ula(0) <- intbus1
+	 * 8-12. PC++ (PC aponta para o id de RegB)
+	 * 13. pc -> extbus1; memory -> extbus1; demux <- extbus1 //seleciona RegB
+	 * 14. ula(0) -> intbus1; ula(1) <- intbus1 //ULA(1) <- RegA
+	 * 15. RegB -> intbus1; ula(0) <- intbus1 //ULA(0) <- RegB
+	 * 16. ula subs //ULA(1) <- RegB - RegA
+	 * 17. ula(1) -> intbus1; ChangeFlags //NEGATIVO = 1 se RegA > RegB
+	 * 18-22. PC++ (PC aponta para o endereço alvo)
+	 * 23. pc -> extbus1; memory -> extbus1; statusMemory(1) <- extbus1
+	 * 24. ula incs; ula(1) -> intbus2; pc <- intbus2 //próxima instrução
+	 * 25. pc -> extbus1; statusMemory(0) <- extbus1
+	 * 26. Flags(NEGATIVO) -> extbus1; statusMemory -> extbus1; pc <- extbus1
+	 */
+	public void jgt() {
+		//1º parâmetro: id de RegA
+		PC.internalRead();
+		ula.internalStore(1);
+		ula.inc();
+		ula.internalRead(1);
+		PC.internalStore();            //PC aponta para o id de RegA
+		PC.read();
+		memory.read();                 //extbus1 <- id de RegA
+		demux.setValue(extbus1.get()); //seleciona RegA
+		registersInternalRead();       //intbus1 <- RegA
+		ula.store(0);                  //ULA(0) <- RegA (guardado temporariamente)
+		//2º parâmetro: id de RegB
+		PC.internalRead();
+		ula.internalStore(1);
+		ula.inc();
+		ula.internalRead(1);
+		PC.internalStore();            //PC aponta para o id de RegB
+		PC.read();
+		memory.read();                 //extbus1 <- id de RegB
+		demux.setValue(extbus1.get()); //seleciona RegB
+		ula.read(0);                   //intbus1 <- RegA
+		ula.store(1);                  //ULA(1) <- RegA
+		registersInternalRead();       //intbus1 <- RegB
+		ula.store(0);                  //ULA(0) <- RegB
+		//comparação
+		ula.sub();                     //ULA(1) <- RegB - RegA
+		ula.read(1);                   //intbus1 <- RegB - RegA
+		setStatusFlags(intbus1.get()); //NEGATIVO = 1 se RegA > RegB
+		//3º parâmetro: endereço alvo
+		PC.internalRead();
+		ula.internalStore(1);
+		ula.inc();
+		ula.internalRead(1);
+		PC.internalStore();            //PC aponta para o endereço alvo
+		PC.read();
+		memory.read();                 //extbus1 <- endereço alvo
+		statusMemory.storeIn1();       //posição 1 (NEGATIVO=1, RegA > RegB): desvia
+		ula.inc();
+		ula.internalRead(1);
+		PC.internalStore();            //PC aponta para a próxima instrução
+		PC.read();
+		statusMemory.storeIn0();       //posição 0 (NEGATIVO=0): segue
+		extbus1.put(Flags.getBit(1));  //o bit NEGATIVO seleciona a posição
+		statusMemory.read();           //extbus1 <- endereço escolhido
+		PC.store();                    //PC <- endereço escolhido
+	}
+
+	/**
+	 * This method implements the microprogram for
+	 * 					call <mem>
+	 * In the machine language this command number is 23, and the address is in the position next to him
+	 *
+	 * Faz push(endereço de retorno) e desvia para mem.
+	 * O endereço de retorno é o da instrução imediatamente posterior ao call (PC + 2).
+	 * push: memória[StkTOP] <- retorno; em seguida StkTOP é "recuado" uma posição (StkTOP - 1).
+	 *
+	 * Detalhes de hardware:
+	 *  - StkTOP só está ligado ao intbus2 e a memória só ao extbus1. O único componente
+	 *    ligado aos dois é o PC, então o PC é usado como "ponte" para levar StkTOP até a memória.
+	 *    Por isso, o endereço do parâmetro e o de retorno ficam guardados nos registradores
+	 *    internos da ULA enquanto o PC é usado como ponte.
+	 *  - A ULA não tem decremento. StkTOP - 1 é feito como StkTOP - (StkTOP - StkTOP + 1),
+	 *    usando só sub e inc: ULA(0)=ULA(1)=StkTOP; sub -> 0; inc -> 1; sub -> StkTOP - 1.
+	 *  - call não altera Flags.
+	 *
+	 * 1. pc -> intbus2; ula(1) <- intbus2; ula incs; ula(1) -> intbus2; pc <- intbus2 //PC aponta para o parâmetro (p)
+	 * 2. ula(0) <- intbus2 //ULA(0) guarda p
+	 * 3. ula incs //ULA(1) <- p + 1 = endereço de retorno
+	 * 4. StkTOP -> intbus2; pc <- intbus2; pc -> extbus1 //StkTOP no extbus1
+	 * 5. memory stores //memória recebe o endereço StkTOP e aguarda o dado
+	 * 6. ula(1) -> intbus2; pc <- intbus2; pc -> extbus1 //retorno no extbus1
+	 * 7. memory stores //memória[StkTOP] <- retorno (push)
+	 * 8. ula(0) -> intbus2; pc <- intbus2; pc -> extbus1 //p no extbus1
+	 * 9. memory -> extbus1 //endereço alvo
+	 * 10. pc <- extbus1 //PC <- alvo (desvio)
+	 * 11. StkTOP -> intbus2; ula(0) <- intbus2; ula(1) <- intbus2
+	 * 12. ula subs (0); ula incs (1); ula subs (StkTOP - 1)
+	 * 13. ula(1) -> intbus2; StkTOP <- intbus2 //StkTOP recuado
+	 */
+	public void call() {
+		//PC aponta para o parâmetro e o endereço dele (p) fica guardado em ULA(0)
+		PC.internalRead();
+		ula.internalStore(1);
+		ula.inc();
+		ula.internalRead(1);           //intbus2 <- p
+		PC.internalStore();            //PC <- p
+		ula.internalStore(0);          //ULA(0) <- p
+		//endereço de retorno
+		ula.inc();                     //ULA(1) <- p + 1 = endereço de retorno
+		//push: memória[StkTOP] <- endereço de retorno
+		StkTOP.internalRead();         //intbus2 <- StkTOP
+		PC.internalStore();            //PC <- StkTOP (PC usado como ponte intbus2 -> extbus1)
+		PC.read();                     //extbus1 <- StkTOP
+		memory.store();                //memória aguarda o dado para a posição StkTOP
+		ula.internalRead(1);           //intbus2 <- endereço de retorno
+		PC.internalStore();            //PC <- endereço de retorno
+		PC.read();                     //extbus1 <- endereço de retorno
+		memory.store();                //memória[StkTOP] <- endereço de retorno
+		//desvio: PC <- memória[p]
+		ula.internalRead(0);           //intbus2 <- p
+		PC.internalStore();            //PC <- p
+		PC.read();                     //extbus1 <- p
+		memory.read();                 //extbus1 <- memória[p] = endereço da sub-rotina
+		PC.store();                    //PC <- endereço da sub-rotina
+		//StkTOP <- StkTOP - 1 (a ULA não tem dec: StkTOP - (StkTOP - StkTOP + 1))
+		StkTOP.internalRead();         //intbus2 <- StkTOP
+		ula.internalStore(0);          //ULA(0) <- StkTOP
+		ula.internalStore(1);          //ULA(1) <- StkTOP
+		ula.sub();                     //ULA(1) <- StkTOP - StkTOP = 0
+		ula.inc();                     //ULA(1) <- 1
+		ula.sub();                     //ULA(1) <- StkTOP - 1
+		ula.internalRead(1);           //intbus2 <- StkTOP - 1
+		StkTOP.internalStore();        //StkTOP recuado uma posição
+	}
+
+	/**
+	 * This method implements the microprogram for
+	 * 					ret
+	 * In the machine language this command number is 24. It has no parameters.
+	 *
+	 * PC <- pop(): StkTOP é avançado uma posição e o conteúdo dessa posição vai para o PC.
+	 * Se StkTOP == StkBOT a pilha está vazia: nesse caso ret não desempilha nada
+	 * (StkTOP não muda) e o PC simplesmente aponta para a próxima instrução.
+	 *
+	 * Como não existe "if", o teste de pilha vazia é feito pela ULA (StkBOT - StkTOP) e
+	 * o bit ZERO de Flags escolhe, na memória de status, entre os dois casos.
+	 * São feitas duas seleções: uma para o novo StkTOP e outra para o novo PC.
+	 * Efeito colateral: Flags fica com o resultado de StkBOT - StkTOP
+	 * (ZERO=1 se a pilha estava vazia; ZERO=0 e NEGATIVO=0 num ret normal).
+	 *
+	 * 1. StkBOT -> intbus2; ula(0) <- intbus2
+	 * 2. StkTOP -> intbus2; ula(1) <- intbus2
+	 * 3. ula subs; ula(1) -> intbus1; ChangeFlags //ZERO = 1 se a pilha está vazia
+	 * 4. pc -> intbus2; ula(1) <- intbus2; ula incs; ula(1) -> intbus2; ula(0) <- intbus2 //ULA(0) <- PC + 1
+	 * 5. StkTOP -> intbus2; pc <- intbus2; pc -> extbus1; statusMemory(1) <- extbus1 //vazia: StkTOP não muda
+	 * 6. ula(1) <- intbus2; ula incs; ula(1) -> intbus2; pc <- intbus2; pc -> extbus1
+	 * 7. statusMemory(0) <- extbus1 //não vazia: StkTOP + 1
+	 * 8. Flags(ZERO) -> extbus1; statusMemory -> extbus1; pc <- extbus1
+	 * 9. pc -> intbus2; StkTOP <- intbus2 //StkTOP atualizado
+	 * 10. pc -> extbus1; memory -> extbus1; statusMemory(0) <- extbus1 //não vazia: memória[StkTOP]
+	 * 11. ula(0) -> intbus2; pc <- intbus2; pc -> extbus1; statusMemory(1) <- extbus1 //vazia: PC + 1
+	 * 12. Flags(ZERO) -> extbus1; statusMemory -> extbus1; pc <- extbus1 //PC <- destino
+	 */
+	public void ret() {
+		//teste de pilha vazia: StkBOT - StkTOP == 0 ?
+		StkBOT.internalRead();         //intbus2 <- StkBOT
+		ula.internalStore(0);          //ULA(0) <- StkBOT
+		StkTOP.internalRead();         //intbus2 <- StkTOP
+		ula.internalStore(1);          //ULA(1) <- StkTOP
+		ula.sub();                     //ULA(1) <- StkBOT - StkTOP
+		ula.read(1);                   //intbus1 <- StkBOT - StkTOP
+		setStatusFlags(intbus1.get()); //ZERO = 1 se a pilha está vazia
+		//guarda o endereço da próxima instrução (PC + 1) em ULA(0)
+		PC.internalRead();             //intbus2 <- PC
+		ula.internalStore(1);          //ULA(1) <- PC
+		ula.inc();                     //ULA(1) <- PC + 1
+		ula.internalRead(1);           //intbus2 <- PC + 1
+		ula.internalStore(0);          //ULA(0) <- PC + 1
+		//seleção 1: novo StkTOP
+		StkTOP.internalRead();         //intbus2 <- StkTOP
+		PC.internalStore();            //PC <- StkTOP (ponte intbus2 -> extbus1)
+		PC.read();                     //extbus1 <- StkTOP
+		statusMemory.storeIn1();       //posição 1 (vazia): StkTOP não muda
+		ula.internalStore(1);          //ULA(1) <- StkTOP
+		ula.inc();                     //ULA(1) <- StkTOP + 1
+		ula.internalRead(1);           //intbus2 <- StkTOP + 1
+		PC.internalStore();            //PC <- StkTOP + 1
+		PC.read();                     //extbus1 <- StkTOP + 1
+		statusMemory.storeIn0();       //posição 0 (não vazia): StkTOP avança
+		extbus1.put(Flags.getBit(0));  //o bit ZERO seleciona a posição
+		statusMemory.read();           //extbus1 <- novo StkTOP
+		PC.store();                    //PC <- novo StkTOP
+		PC.internalRead();             //intbus2 <- novo StkTOP
+		StkTOP.internalStore();        //StkTOP atualizado
+		//seleção 2: novo PC
+		PC.read();                     //extbus1 <- StkTOP
+		memory.read();                 //extbus1 <- memória[StkTOP] = endereço de retorno
+		statusMemory.storeIn0();       //posição 0 (não vazia): volta para o endereço de retorno
+		ula.internalRead(0);           //intbus2 <- PC + 1
+		PC.internalStore();            //PC <- PC + 1
+		PC.read();                     //extbus1 <- PC + 1
+		statusMemory.storeIn1();       //posição 1 (vazia): segue para a próxima instrução
+		extbus1.put(Flags.getBit(0));  //o bit ZERO seleciona a posição
+		statusMemory.read();           //extbus1 <- endereço escolhido
+		PC.store();                    //PC <- endereço escolhido
+	}
+
 
 	public ArrayList<Register> getRegistersList() {
 		return registersList;
@@ -1134,15 +1516,30 @@ public class Architecture {
 		BufferedReader br = new BufferedReader(new
 				FileReader(filename+".dxf"));
 		String linha;
-		int i=0;
+		ArrayList<Integer> words = new ArrayList<Integer>();
 		while ((linha = br.readLine()) != null) {
+			linha = linha.trim();
+			if (!linha.isEmpty())
+				words.add(Integer.parseInt(linha));
+		}
+		br.close();
+		//O montador grava, logo depois do -1 (fim do programa), o endereço do fundo da pilha
+		//(primeira posição livre abaixo das variáveis). O carregador usa esse valor para
+		//inicializar StkBOT e StkTOP, e ele não é copiado para a memória.
+		//Executáveis sem essa linha continuam funcionando (pilha começa no fim da memória).
+		int n = words.size();
+		if ((n >= 2) && (words.get(n-2) == -1) && (words.get(n-1) >= 0)) {
+			initStack(words.get(n-1));
+			words.remove(n-1);
+		}
+		int i=0;
+		for (int w : words) {
 			extbus1.put(i);
 			memory.store();
-			extbus1.put(Integer.parseInt(linha));
+			extbus1.put(w);
 			memory.store();
 			i++;
 		}
-		br.close();
 	}
 
 	/**
@@ -1229,6 +1626,21 @@ public class Architecture {
 			case 19:
 				incReg();
 				break;
+			case 20:
+				jnz();
+				break;
+			case 21:
+				jeq();
+				break;
+			case 22:
+				jgt();
+				break;
+			case 23:
+				call();
+				break;
+			case 24:
+				ret();
+				break;
 			default:
 				halt = true;
 				break;
@@ -1314,11 +1726,12 @@ public class Architecture {
 	 * @return
 	 */
 	private boolean hasOperands(String instruction) {
-		if ("inc".equals(instruction) || "END".equals(instruction)) {
+		if ("inc".equals(instruction)) //inc has no operands
 			return false;
-		} else {
+		else if ("ret".equals(instruction)) //ret has no operands
+			return false;
+		else
 			return true;
-		}
 	}
 
 	/**
@@ -1333,7 +1746,11 @@ public class Architecture {
 
 	public static void main(String[] args) throws IOException {
 		Architecture arch = new Architecture(true);
-		arch.readExec("program");
+		//o nome do executável pode ser passado como argumento (sem o .dxf); padrão: program
+		String filename = "program";
+		if (args.length > 0)
+			filename = args[0];
+		arch.readExec(filename);
 		arch.controlUnitEexec();
 	}
 

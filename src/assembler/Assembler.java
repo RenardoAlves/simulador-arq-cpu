@@ -10,7 +10,7 @@ import java.io.IOException;
 import java.lang.reflect.Array;
 import java.util.ArrayList;
 
-import org.hamcrest.core.IsNull;
+//import org.hamcrest.core.IsNull;
 
 import components.Register;
 
@@ -144,6 +144,7 @@ public class Assembler {
 		String command = tokens[0];
 		String parameter ="";
 		String parameter2 = "";
+		String parameter3 = ""; //used by jeq and jgt (3 parameters)
 		int commandNumber = findCommandNumber(tokens);
 		if (commandNumber == 0) { //must to proccess an add command
 			parameter = tokens[1];
@@ -222,12 +223,34 @@ public class Assembler {
 		if (commandNumber == 19) { //must to proccess an incReg command
 			parameter = tokens[1];
 		}
+		if (commandNumber == 20) { //must to proccess an jnz command
+			parameter = "&"+tokens[1]; //label
+		}
+		if (commandNumber == 21) { //must to proccess an jeq command: jeq %regA %regB label
+			parameter = tokens[1];
+			parameter2 = tokens[2];
+			parameter3 = "&"+tokens[3];
+		}
+		if (commandNumber == 22) { //must to proccess an jgt command: jgt %regA %regB label
+			parameter = tokens[1];
+			parameter2 = tokens[2];
+			parameter3 = "&"+tokens[3];
+		}
+		if (commandNumber == 23) { //must to proccess an call command
+			parameter = "&"+tokens[1]; //label of the subroutine
+		}
+		if (commandNumber == 24) { //must to proccess an ret command
+			//ret has no parameters
+		}
 		objProgram.add(Integer.toString(commandNumber));
 		if (!parameter.isEmpty()) {
 			objProgram.add(parameter);
 		}
 		if (!parameter2.isEmpty()) {
 			objProgram.add(parameter2);
+		}
+		if (!parameter3.isEmpty()) {
+			objProgram.add(parameter3);
 		}
 	}
 	
@@ -403,9 +426,25 @@ public class Assembler {
 		BufferedWriter writer = new BufferedWriter(new FileWriter(file));
 		for (String l : execProgram)
 			writer.write(l+"\n");
-		writer.write("-1"); //-1 is a flag indicating that the program is finished
+		writer.write("-1\n"); //-1 is a flag indicating that the program is finished
+		//the last line is the stack bottom address. The loader (Architecture.readExec)
+		//uses it to initialize StkBOT and StkTOP; it is not copied into the memory
+		writer.write(Integer.toString(calculateStackBottom()));
 		writer.close();
-		
+
+	}
+
+	/**
+	 * Calcula o endereço do fundo da pilha (StkBOT).
+	 * As variáveis são alocadas a partir do fim da memória (a 1ª na última posição,
+	 * a 2ª na penúltima...). A pilha começa na primeira posição livre logo abaixo delas:
+	 * a posição imediatamente anterior à da última variável.
+	 * Se o grupo reservar outras posições no fim da memória (ex.: área do imul),
+	 * elas devem ser descontadas aqui também.
+	 * @return endereço do fundo da pilha
+	 */
+	protected int calculateStackBottom() {
+		return arch.getMemorySize() - 1 - variables.size();
 	}
 
 	/**
