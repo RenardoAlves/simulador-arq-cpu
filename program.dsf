@@ -2,12 +2,12 @@ a
 b
 c
 t
-move imm 1 %REG0
+move 1 %REG0
 move %REG0 %REG1
 move %REG0 a
-move imm 3 %REG0
+move 3 %REG0
 move %REG0 b
-move imm 4 %REG0
+move 4 %REG0
 move %REG0 c
 move b %REG0
 move %REG0 t
