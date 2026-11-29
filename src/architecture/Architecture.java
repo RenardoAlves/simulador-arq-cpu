@@ -28,8 +28,12 @@ public class Architecture {
 	private int memorySize;
 	private Register PC;
 	private Register IR;
-	private Register RPG;
-	private Register RPG1;
+	private Register REG0;
+	private Register REG1;
+	private Register REG2;
+	private Register REG3;
+	private Register StkTOP;
+	private Register StkBOT;
 	private Register Flags;
 	private Ula ula;
 	private Demux demux; //only for multiple register purposes
@@ -50,8 +54,12 @@ public class Architecture {
 		intbus2 = new Bus();
 		PC = new Register("PC", extbus1, intbus2);
 		IR = new Register("IR", extbus1, intbus2);
-		RPG = new Register("RPG0", extbus1, intbus1);
-		RPG1 = new Register ("RPG1", extbus1, intbus1);
+		REG0 = new Register("REG0", extbus1, intbus1);
+		REG1 = new Register("REG1", extbus1, intbus1);
+		REG2 = new Register("REG2", extbus1, intbus1);
+		REG3 = new Register("REG3", extbus1, intbus1);
+		StkTOP = new Register("StkTOP", null, intbus2);
+		StkBOT = new Register("StkBOT", null, intbus2);
 		Flags = new Register(2, intbus2);
 		fillRegistersList();
 		ula = new Ula(intbus1, intbus2);
@@ -70,10 +78,14 @@ public class Architecture {
 	 */
 	private void fillRegistersList() {
 		registersList = new ArrayList<Register>();
-		registersList.add(RPG);
-		registersList.add(RPG1);
+		registersList.add(REG0);
+		registersList.add(REG1);
+		registersList.add(REG2);
+		registersList.add(REG3);
 		registersList.add(PC);
 		registersList.add(IR);
+		registersList.add(StkTOP);
+		registersList.add(StkBOT);
 		registersList.add(Flags);
 	}
 
@@ -123,8 +135,28 @@ public class Architecture {
 		return IR;
 	}
 
-	protected Register getRPG() {
-		return RPG;
+	protected Register getREG0() {
+		return REG0;
+	}
+
+	protected Register getREG1() {
+		return REG1;
+	}
+
+	protected Register getREG2() {
+		return REG2;
+	}
+
+	protected Register getREG3() {
+		return REG3;
+	}
+
+	protected Register getStkTOP() {
+		return StkTOP;
+	}
+
+	protected Register getStkBOT() {
+		return StkBOT;
 	}
 
 	protected Register getFlags() {
@@ -239,19 +271,19 @@ public class Architecture {
 		ula.inc();
 		ula.internalRead(1);
 		PC.internalStore(); //now PC points to the parameter address
-		RPG.internalRead();
+		REG0.internalRead();
 		ula.store(0); //the rpg value is in ULA (0). This is the first parameter
 		PC.read();
 		memory.read(); // the parameter is now in the external bus.
 		//but the parameter is an address and we need the value
 		memory.read(); //now the value is in the external bus
-		RPG.store();
-		RPG.internalRead();
+		REG0.store();
+		REG0.internalRead();
 		ula.store(1); //the rpg value is in ULA (0). This is the second parameter
 		ula.add(); //the result is in the second ula's internal register
 		ula.internalRead(1);; //the operation result is in the internalbus 2
 		setStatusFlags(intbus2.get()); //changing flags due the end of the operation
-		RPG.internalStore(); //now the add is complete
+		REG0.internalStore(); //now the add is complete
 		PC.internalRead(); //we need to make PC points to the next instruction address
 		ula.internalStore(1);
 		ula.inc();
@@ -302,19 +334,19 @@ public class Architecture {
 		ula.inc();
 		ula.internalRead(1);
 		PC.internalStore(); //now PC points to the parameter address
-		RPG.internalRead();
+		REG0.internalRead();
 		ula.store(0); //the rpg value is in ULA (0). This is the first parameter
 		PC.read();
 		memory.read(); // the parameter is now in the external bus.
 		//but the parameter is an address and we need the value
 		memory.read(); //now the value is in the external bus
-		RPG.store();
-		RPG.internalRead();
+		REG0.store();
+		REG0.internalRead();
 		ula.store(1); //the rpg value is in ULA (0). This is the second parameter
 		ula.sub(); //the result is in the second ula's internal register
 		ula.internalRead(1);; //the operation result is in the internalbus 2
 		setStatusFlags(intbus2.get()); //changing flags due the end of the operation
-		RPG.internalStore(); //now the sub is complete
+		REG0.internalStore(); //now the sub is complete
 		PC.internalRead(); //we need to make PC points to the next instruction address
 		ula.internalStore(1);
 		ula.inc();
@@ -487,7 +519,7 @@ public class Architecture {
 		PC.read();
 		memory.read(); // the address is now in the external bus.
 		memory.read(); // the data is now in the external bus.
-		RPG.store();
+		REG0.store();
 		PC.internalRead(); //we need to make PC points to the next instruction address
 		ula.internalStore(1);
 		ula.inc();
@@ -533,7 +565,7 @@ public class Architecture {
 		memory.read();   //the parameter address (pointing to the addres where data must be stored
 		//is now in externalbus1
 		memory.store(); //the address is in the memory. Now we must to send the data
-		RPG.read();
+		REG0.read();
 		memory.store(); //the data is now stored
 		PC.internalRead(); //we need to make PC points to the next instruction address
 		ula.internalStore(1);
@@ -575,7 +607,7 @@ public class Architecture {
 		PC.internalStore(); //now PC points to the parameter address
 		PC.read();
 		memory.read(); // the immediate is now in the external bus.
-		RPG.store();   //RPG receives the immediate
+		REG0.store();   //RPG receives the immediate
 		PC.internalRead(); //we need to make PC points to the next instruction address
 		ula.internalStore(1);
 		ula.inc();
@@ -612,12 +644,12 @@ public class Architecture {
 	 * @param address
 	 */
 	public void inc() {
-		RPG.internalRead();
+		REG0.internalRead();
 		ula.store(1);
 		ula.inc();
 		ula.read(1);
 		setStatusFlags(intbus1.get());
-		RPG.internalStore();
+		REG0.internalStore();
 		PC.internalRead(); //we need to make PC points to the next instruction address
 		ula.internalStore(1);
 		ula.inc();

@@ -78,14 +78,14 @@ public class TestArchitecture {
 		
 		//storing the number 8 in the RPG
 		arch.getExtbus1().put(8);
-		arch.getRPG().store();
+		arch.getREG0().store();
 		//now we can perform the add method. 
 		//we will add the number 5 (stored in the 40th position in the memory) 
 		//with the number 8 (already stored in the rgp)
 		//result must be into rpg
 		//pc must be two positions ahead the original one
 		arch.add();
-		arch.getRPG().read();
+		arch.getREG0().read();
 		//the bus must contains the number 13
 		assertEquals(13, arch.getExtbus1().get());
 		//the flags bits 0 and 1 must be 0
@@ -113,7 +113,7 @@ public class TestArchitecture {
 		//storing the number 5 in the external bus
 		arch.getExtbus1().put(5);
 		//moving this number 5 into the rpg
-		arch.getRPG().store();
+		arch.getREG0().store();
 		
 		//moreover, the number 40 must be in the position next to PC. (to perform sub 40)
 		//in this test, PC will point to 10 and the 40 will be in the position 11
@@ -129,7 +129,7 @@ public class TestArchitecture {
 		//the number 8 (stored in the memory, position 40)
 		//result must be into rpg
 		arch.sub();
-		arch.getRPG().read();
+		arch.getREG0().read();
 		//the bus must contains the number -3
 		assertEquals(-3, arch.getExtbus1().get());
 		
@@ -154,7 +154,7 @@ public class TestArchitecture {
 		//storing the number 5 in the external bus
 		arch.getExtbus1().put(5);
 		//moving this number 5 into the rpg
-		arch.getRPG().store();
+		arch.getREG0().store();
 		
 		//moreover, the number 50 must be in the position next to PC. (to perform sub 50)
 		//in this test, PC will point to 12 and the 50 will be in the position 13
@@ -171,7 +171,7 @@ public class TestArchitecture {
 		//the number 5 (already stored in the memory, position 50)
 		//result must be into rpg
 		arch.sub();
-		arch.getRPG().read();
+		arch.getREG0().read();
 		//the bus must contains the number 0
 		assertEquals(0, arch.getExtbus1().get());
 		
@@ -195,7 +195,7 @@ public class TestArchitecture {
 		//storing the number 5 in the external bus
 		arch.getExtbus1().put(5);
 		//moving this number 5 into the rpg
-		arch.getRPG().store();
+		arch.getREG0().store();
 		
 		//moreover, the number 60 must be in the position next to PC. (to perform sub 60)
 		//in this test, PC will point to 14 and the 60 will be in the position 15
@@ -212,7 +212,7 @@ public class TestArchitecture {
 		//the number 3 (already stored in the memory, position 60)
 		//result must be into rpg
 		arch.sub();
-		arch.getRPG().read();
+		arch.getREG0().read();
 		//the bus must contains the number 2
 		assertEquals(2, arch.getExtbus1().get());
 		
@@ -372,9 +372,9 @@ public class TestArchitecture {
 		Architecture arch = new Architecture();
 		//storing the number 10 in RPG
 		arch.getIntbus1().put(10);
-		arch.getRPG().internalStore();
+		arch.getREG0().internalStore();
 		//testing if RPG stores the number 10
-		arch.getRPG().read();
+		arch.getREG0().read();
 		assertEquals(10, arch.getExtbus1().get());
 		
 		//storing the number 25 in the memory, in position 31
@@ -399,9 +399,9 @@ public class TestArchitecture {
 		//into the RPG by using the move command (move 31)
 
 		arch.read();
-		arch.getRPG().internalRead();
+		arch.getREG0().internalRead();
 		//the internalbus1 must contain the number -100 (that is stored in position 25)
-		assertEquals(-100, arch.getRPG().getData());
+		assertEquals(-100, arch.getREG0().getData());
 		
 		//PC must be pointing two positions after its original value
 		arch.getPC().read();
@@ -428,7 +428,7 @@ public class TestArchitecture {
 		
 		//storing the number 155 in RPG
 		arch.getIntbus1().put(155);
-		arch.getRPG().internalStore();
+		arch.getREG0().internalStore();
 		
 		//testing if memory contains the number 25 in the 31th position
 		arch.getExtbus1().put(31);
@@ -457,7 +457,7 @@ public class TestArchitecture {
 		Architecture arch = new Architecture();
 		//storing the number 10 in RPG
 		arch.getIntbus1().put(10);
-		arch.getRPG().internalStore();
+		arch.getREG0().internalStore();
 		
 		//the scenery: PC points to 50, mem[51] (parameter) is -40
 		
@@ -477,7 +477,7 @@ public class TestArchitecture {
 		//into the rpg
 		arch.ldi();
 		
-		arch.getRPG().read();
+		arch.getREG0().read();
 		//the externalbus1 must contains the number 44
 		assertEquals(-40, arch.getExtbus1().get());
 		
@@ -492,9 +492,9 @@ public class TestArchitecture {
 		Architecture arch = new Architecture();
 		//storing the number 10 in RPG
 		arch.getExtbus1().put(10);
-		arch.getRPG().store();
+		arch.getREG0().store();
 		//testing if RPG stores the number 10
-		arch.getRPG().read();
+		arch.getREG0().read();
 		assertEquals(10, arch.getExtbus1().get());
 
 		//destroying data in externalbus 1
@@ -506,7 +506,7 @@ public class TestArchitecture {
 
 		//now we can perform the inc method. 
 		arch.inc();
-		arch.getRPG().read();
+		arch.getREG0().read();
 		//the externalbus1 must contains the number 11
 		assertEquals(11, arch.getExtbus1().get());
 		
@@ -584,6 +584,35 @@ public class TestArchitecture {
 		assertTrue("moveRegReg".equals(commands.get(9)));
 	}
 	
+	@Test
+	public void testArchitectureComponents() {
+		Architecture arch = new Architecture();
+		ArrayList<components.Register> regs = arch.getRegistersList();
+		assertEquals(9, regs.size());
+		assertEquals("REG0", regs.get(0).getRegisterName());
+		assertEquals("REG1", regs.get(1).getRegisterName());
+		assertEquals("REG2", regs.get(2).getRegisterName());
+		assertEquals("REG3", regs.get(3).getRegisterName());
+		assertEquals("PC", regs.get(4).getRegisterName());
+		assertEquals("IR", regs.get(5).getRegisterName());
+		assertEquals("StkTOP", regs.get(6).getRegisterName());
+		assertEquals("StkBOT", regs.get(7).getRegisterName());
+		assertEquals("Flags", regs.get(8).getRegisterName());
+
+		// StkTOP and StkBOT are connected to intbus2
+		arch.getIntbus2().put(42);
+		arch.getStkTOP().internalStore();
+		arch.getIntbus2().put(0);
+		arch.getStkTOP().internalRead();
+		assertEquals(42, arch.getIntbus2().get());
+
+		arch.getIntbus2().put(84);
+		arch.getStkBOT().internalStore();
+		arch.getIntbus2().put(0);
+		arch.getStkBOT().internalRead();
+		assertEquals(84, arch.getIntbus2().get());
+	}
+
 	@Test
 	public void testReadExec() throws IOException {
 		Architecture arch = new Architecture();
