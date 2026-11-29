@@ -54,7 +54,7 @@ public class Architecture {
 		intbus1 = new Bus();
 		intbus2 = new Bus();
 		PC = new Register("PC", extbus1, intbus2);
-		IR = new Register("IR", extbus1, intbus2);
+		IR = new Register("IR", extbus1, null);
 		REG0 = new Register("REG0", extbus1, intbus1);
 		REG1 = new Register("REG1", extbus1, intbus1);
 		REG2 = new Register("REG2", extbus1, intbus1);
@@ -1165,8 +1165,8 @@ public class Architecture {
 	 * And the execute proccess, that is the execution itself of the command
 	 */
 	private void decodeExecute() {
-		IR.internalRead(); //the instruction is in the internalbus2
-		int command = intbus2.get();
+		IR.read(); //the instruction is in extbus1
+		int command = extbus1.get();
 		simulationDecodeExecuteBefore(command);
 		switch (command) {
 			case 0:
