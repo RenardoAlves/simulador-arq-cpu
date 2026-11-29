@@ -746,6 +746,91 @@ public class testAssembler {
 		assertEquals(2, ass.getObjProgram().size());
 	}
 
+	@Test
+	public void testJumpAndStackFormats() {
+		Assembler ass = new Assembler();
+
+		// jnz label (opcode 20)
+		ass.proccessCommand(new String[] { "jnz", "fim" });
+		assertEquals("20", ass.getObjProgram().get(0));
+		assertEquals("&fim", ass.getObjProgram().get(1));
+		assertEquals(2, ass.getObjProgram().size());
+
+		// jeq %REG0 %REG1 label (opcode 21)
+		ass = new Assembler();
+		ass.proccessCommand(new String[] { "jeq", "%REG0", "%REG1", "iguais" });
+		assertEquals("21", ass.getObjProgram().get(0));
+		assertEquals("%REG0", ass.getObjProgram().get(1));
+		assertEquals("%REG1", ass.getObjProgram().get(2));
+		assertEquals("&iguais", ass.getObjProgram().get(3));
+		assertEquals(4, ass.getObjProgram().size());
+
+		// jgt %REG2 %REG3 label (opcode 22)
+		ass = new Assembler();
+		ass.proccessCommand(new String[] { "jgt", "%REG2", "%REG3", "maior" });
+		assertEquals("22", ass.getObjProgram().get(0));
+		assertEquals("%REG2", ass.getObjProgram().get(1));
+		assertEquals("%REG3", ass.getObjProgram().get(2));
+		assertEquals("&maior", ass.getObjProgram().get(3));
+		assertEquals(4, ass.getObjProgram().size());
+
+		// call label (opcode 23)
+		ass = new Assembler();
+		ass.proccessCommand(new String[] { "call", "rotina" });
+		assertEquals("23", ass.getObjProgram().get(0));
+		assertEquals("&rotina", ass.getObjProgram().get(1));
+		assertEquals(2, ass.getObjProgram().size());
+
+		// ret (opcode 24, no parameters)
+		ass = new Assembler();
+		ass.proccessCommand(new String[] { "ret" });
+		assertEquals("24", ass.getObjProgram().get(0));
+		assertEquals(1, ass.getObjProgram().size());
+	}
+
+	@Test
+	public void testJumpAndStackParse() {
+		// parse + replacement of variables, labels and registers
+		Assembler ass = new Assembler();
+		ArrayList<String> lines = new ArrayList<>();
+		lines.add("a");                       // variable a -> 127
+		lines.add("b");                       // variable b -> 126
+		lines.add("call rotina");             // 0-1
+		lines.add("jeq %REG0 %REG1 fim");     // 2-5
+		lines.add("jgt %REG1 %REG0 fim");     // 6-9
+		lines.add("jnz fim");                 // 10-11
+		lines.add("rotina:");                 // rotina -> 12
+		lines.add("ret");                     // 12
+		lines.add("fim:");                    // fim -> 13
+		ass.setLines(lines);
+		ass.parse();
+		ass.setExecProgram((ArrayList<String>) ass.getObjProgram().clone());
+		ass.replaceAllVariables();
+		ass.replaceLabels();
+		ass.replaceRegisters();
+		String expected[] = { "23", "12",
+				"21", "0", "1", "13",
+				"22", "1", "0", "13",
+				"20", "13",
+				"24" };
+		assertEquals(expected.length, ass.getExecProgram().size());
+		for (int i = 0; i < expected.length; i++)
+			assertEquals(expected[i], ass.getExecProgram().get(i));
+
+		// 2 variables (127 and 126): the stack bottom is the position just before the last variable
+		assertEquals(125, ass.calculateStackBottom());
+	}
+
+	@Test
+	public void testStackBottomWithoutVariables() {
+		Assembler ass = new Assembler();
+		ArrayList<String> lines = new ArrayList<>();
+		lines.add("ret");
+		ass.setLines(lines);
+		ass.parse();
+		assertEquals(127, ass.calculateStackBottom());
+	}
+
 	//@Test
 	public void testRead() {
 		fail("Not yet implemented");
