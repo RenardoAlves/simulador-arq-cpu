@@ -130,13 +130,13 @@ public class testAssembler {
 		returnedObj = new ArrayList<>();
 		ass = new Assembler();
 		commandLine[0] = "move";
-		commandLine[1] = "%RPG0";
-		commandLine[2] = "%RPG1";
+		commandLine[1] = "%REG0";
+		commandLine[2] = "%REG1";
 		ass.proccessCommand(commandLine);
 		returnedObj = ass.getObjProgram();
 		assertEquals("9", returnedObj.get(0)); //the move %regA %regB code is 9
-		assertEquals("%RPG0", ass.getObjProgram().get(1));
-		assertEquals("%RPG1", ass.getObjProgram().get(2));
+		assertEquals("%REG0", ass.getObjProgram().get(1));
+		assertEquals("%REG1", ass.getObjProgram().get(2));
 		assertEquals(3, ass.getObjProgram().size()); //only two lines: the command and the address
 		
 		//final test: a small program
@@ -147,7 +147,7 @@ public class testAssembler {
 		//inc
 		//jn label2
 		//ldi 86
-		//move %RPG0 %RPG1
+		//move %REG0 %REG1
 		//read adr3
 		//let's start!!!
 		returnedObj = new ArrayList<>();
@@ -170,8 +170,8 @@ public class testAssembler {
 		commandLine[1] = "86";
 		ass.proccessCommand(commandLine);
 		commandLine[0] = "move";
-		commandLine[1] = "%RPG0";
-		commandLine[2] = "%RPG1";
+		commandLine[1] = "%REG0";
+		commandLine[2] = "%REG1";
 		ass.proccessCommand(commandLine);
 		commandLine[0] = "read";
 		commandLine[1] = "adr3";
@@ -198,8 +198,8 @@ public class testAssembler {
 		assertEquals("86", returnedObj.get(10)); //the parameter
 		
 		assertEquals("9", returnedObj.get(11)); //the code of moveRegReg is 9
-		assertEquals("%RPG0", returnedObj.get(12)); //the parameter
-		assertEquals("%RPG1", returnedObj.get(13)); //the parameter
+		assertEquals("%REG0", returnedObj.get(12)); //the parameter
+		assertEquals("%REG1", returnedObj.get(13)); //the parameter
 		
 		assertEquals("5", returnedObj.get(14)); //the code of read is 5
 		assertEquals("&adr3", returnedObj.get(15)); //the parameter
@@ -226,7 +226,7 @@ public class testAssembler {
 		 * read var1
 		 * add var2
 		 * store var1
-		 * move %RPG1 %RPG0
+		 * move %REG1 %REG0
 		 * sub var3
 		 * jn label
 		 */
@@ -243,7 +243,7 @@ public class testAssembler {
 		sourceProgram.add("read var1");
 		sourceProgram.add("add var2");
 		sourceProgram.add("store var1");
-		sourceProgram.add("move %RPG1 %RPG0");
+		sourceProgram.add("move %REG1 %REG0");
 		sourceProgram.add("sub var3");
 		sourceProgram.add("jn label");
 		
@@ -284,8 +284,8 @@ public class testAssembler {
 		assertEquals("&var1", returnedObj.get(17)); //the parameter
 		
 		assertEquals("9", returnedObj.get(18)); //the code of moveRegReg is 9
-		assertEquals("%RPG1", returnedObj.get(19)); //the parameter
-		assertEquals("%RPG0", returnedObj.get(20)); //the parameter
+		assertEquals("%REG1", returnedObj.get(19)); //the parameter
+		assertEquals("%REG0", returnedObj.get(20)); //the parameter
 		
 		assertEquals("1", returnedObj.get(21)); //the code of sub is 1
 		assertEquals("&var3", returnedObj.get(22)); //the parameter
@@ -465,45 +465,45 @@ public class testAssembler {
 		
 		//creating a fictional exec program with some registers
 		sampleexec.add("9");
-		sampleexec.add("%RPG1"); //rpg1 in the position 1
+		sampleexec.add("%REG1"); //reg1 in the position 1
 		sampleexec.add("9");
 		sampleexec.add("9");
 		sampleexec.add("%PC"); //pc is in position 4
 		sampleexec.add("9");
-		sampleexec.add("%RPG0"); //rpg0 is in position 6
+		sampleexec.add("%REG0"); //reg0 is in position 6
 		sampleexec.add("9");
 		sampleexec.add("9");
 		sampleexec.add("%IR"); //ir in the position 9
 		sampleexec.add("9");
-		sampleexec.add("%RPG0"); //rpg0 in the position 11
+		sampleexec.add("%REG0"); //reg0 in the position 11
 		sampleexec.add("9");
-		sampleexec.add("%RPG1"); //rpg1 in the position 13
+		sampleexec.add("%REG1"); //reg1 in the position 13
 		
 		//inserting this arraylist into the execprogram collections
 		ass.setExecProgram(sampleexec);
 		
 		//now the test!
-		//RPG0 must be replaced by 0 
-		//RPG1 must be replaced by 1
-		//PC must be replaced by 2
-		//IR must be replaced by 3
+		//REG0 must be replaced by 0 
+		//REG1 must be replaced by 1
+		//PC must be replaced by 4
+		//IR must be replaced by 5
 		
 		ass.replaceRegisters();
 		
 		//getting the positions 
-		//rpg0 is now the number 0. It must be found in positions 6 and 11
+		//reg0 is now the number 0. It must be found in positions 6 and 11
 		assertEquals("0", ass.getExecProgram().get(6));
 		assertEquals("0", ass.getExecProgram().get(11));
 		
-		//rpg1 is now the number 1. It must be found in positions 1 and 13 
+		//reg1 is now the number 1. It must be found in positions 1 and 13 
 		assertEquals("1", ass.getExecProgram().get(1));
 		assertEquals("1", ass.getExecProgram().get(13));
 		
-		//pc is now the number 2. It must be found in position 4 
-		assertEquals("2", ass.getExecProgram().get(4));
+		//pc is now the number 4. It must be found in position 4 
+		assertEquals("4", ass.getExecProgram().get(4));
 
-		//ir is now the number 3. It must be found in position 9 
-		assertEquals("3", ass.getExecProgram().get(9));
+		//ir is now the number 5. It must be found in position 9 
+		assertEquals("5", ass.getExecProgram().get(9));
 		
 
 		
@@ -606,6 +606,77 @@ public class testAssembler {
 	}
 	
 	
+	@Test
+	public void testMoveFormats() {
+		Assembler ass = new Assembler();
+		String commandLine[] = new String[3];
+
+		// moveMemReg: move x %REG0 (opcode 10)
+		commandLine[0] = "move";
+		commandLine[1] = "x";
+		commandLine[2] = "%REG0";
+		ass.proccessCommand(commandLine);
+		assertEquals("10", ass.getObjProgram().get(0));
+		assertEquals("&x", ass.getObjProgram().get(1));
+		assertEquals("%REG0", ass.getObjProgram().get(2));
+		assertEquals(3, ass.getObjProgram().size());
+
+		// moveRegMem: move %REG1 x (opcode 11)
+		ass = new Assembler();
+		commandLine[0] = "move";
+		commandLine[1] = "%REG1";
+		commandLine[2] = "x";
+		ass.proccessCommand(commandLine);
+		assertEquals("11", ass.getObjProgram().get(0));
+		assertEquals("%REG1", ass.getObjProgram().get(1));
+		assertEquals("&x", ass.getObjProgram().get(2));
+		assertEquals(3, ass.getObjProgram().size());
+
+		// moveImmReg: move 5 %REG2 (opcode 12)
+		ass = new Assembler();
+		commandLine[0] = "move";
+		commandLine[1] = "5";
+		commandLine[2] = "%REG2";
+		ass.proccessCommand(commandLine);
+		assertEquals("12", ass.getObjProgram().get(0));
+		assertEquals("5", ass.getObjProgram().get(1));
+		assertEquals("%REG2", ass.getObjProgram().get(2));
+		assertEquals(3, ass.getObjProgram().size());
+
+		// moveImmReg with negative immediate: move -3 %REG3 (opcode 12)
+		ass = new Assembler();
+		commandLine[0] = "move";
+		commandLine[1] = "-3";
+		commandLine[2] = "%REG3";
+		ass.proccessCommand(commandLine);
+		assertEquals("12", ass.getObjProgram().get(0));
+		assertEquals("-3", ass.getObjProgram().get(1));
+		assertEquals("%REG3", ass.getObjProgram().get(2));
+		assertEquals(3, ass.getObjProgram().size());
+
+		// parse + variable/register replacement
+		ass = new Assembler();
+		ArrayList<String> lines = new ArrayList<>();
+		lines.add("a");
+		lines.add("move 5 %REG0");
+		lines.add("move %REG0 a");
+		lines.add("move a %REG1");
+		ass.setLines(lines);
+		ass.parse();
+		ass.setExecProgram((ArrayList<String>) ass.getObjProgram().clone());
+		ass.replaceAllVariables();
+		ass.replaceRegisters();
+		assertEquals("12", ass.getExecProgram().get(0));
+		assertEquals("5", ass.getExecProgram().get(1));
+		assertEquals("0", ass.getExecProgram().get(2));
+		assertEquals("11", ass.getExecProgram().get(3));
+		assertEquals("0", ass.getExecProgram().get(4));
+		assertEquals("127", ass.getExecProgram().get(5));
+		assertEquals("10", ass.getExecProgram().get(6));
+		assertEquals("127", ass.getExecProgram().get(7));
+		assertEquals("1", ass.getExecProgram().get(8));
+	}
+
 	//@Test
 	public void testRead() {
 		fail("Not yet implemented");

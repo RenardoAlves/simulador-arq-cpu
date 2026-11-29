@@ -183,6 +183,18 @@ public class Assembler {
 			parameter = tokens[1];
 			parameter2 = tokens[2];
 		}
+		if (commandNumber == 10) { //must to proccess an moveMemReg command
+			parameter = "&"+tokens[1];
+			parameter2 = tokens[2];
+		}
+		if (commandNumber == 11) { //must to proccess an moveRegMem command
+			parameter = tokens[1];
+			parameter2 = "&"+tokens[2];
+		}
+		if (commandNumber == 12) { //must to proccess an moveImmReg command
+			parameter = tokens[1];
+			parameter2 = tokens[2];
+		}
 		objProgram.add(Integer.toString(commandNumber));
 		if (!parameter.isEmpty()) {
 			objProgram.add(parameter);
@@ -223,7 +235,32 @@ public class Assembler {
 		if ((p1.startsWith("%"))&&(p2.startsWith("%"))) { //this is a moveRegReg comand
 			p = commands.indexOf("moveRegReg");
 		}
+		else if ((p1.startsWith("%"))&&(!p2.startsWith("%"))&&(!isInteger(p2))) { //this is a moveRegMem command
+			p = commands.indexOf("moveRegMem");
+		}
+		else if ((!p1.startsWith("%"))&&(p2.startsWith("%"))) {
+			if (isInteger(p1)) { //this is a moveImmReg command
+				p = commands.indexOf("moveImmReg");
+			}
+			else { //this is a moveMemReg command
+				p = commands.indexOf("moveMemReg");
+			}
+		}
 		return p;
+	}
+
+	/**
+	 * Checks whether a token represents an integer constant.
+	 * @param token
+	 * @return true if token is a valid integer
+	 */
+	private boolean isInteger(String token) {
+		try {
+			Integer.parseInt(token);
+			return true;
+		} catch (NumberFormatException e) {
+			return false;
+		}
 	}
 
 	/**
