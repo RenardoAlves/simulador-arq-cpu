@@ -1227,6 +1227,371 @@ public class TestArchitecture {
 		assertEquals(2, arch.getMemory().getDataList()[3]);
 		assertEquals(1, arch.getMemory().getDataList()[4]);
 		assertEquals(0, arch.getMemory().getDataList()[5]);
+		//testFile has no stack line: the stack keeps the default values
+		assertEquals(127, arch.getStkBOT().getData());
+		assertEquals(127, arch.getStkTOP().getData());
+	}
+
+	/* =====================================================================
+	 *                    TESTES DE DESVIOS E PILHA
+	 * ===================================================================== */
+
+	/**
+	 * Coloca um valor em PC (pelo barramento externo)
+	 */
+	private void setPC(Architecture arch, int value) {
+		arch.getExtbus1().put(value);
+		arch.getPC().store();
+	}
+
+	/**
+	 * Coloca um valor num registrador de propósito geral (pelo barramento externo)
+	 */
+	private void setReg(Architecture arch, int regId, int value) {
+		arch.getExtbus1().put(value);
+		arch.getRegistersList().get(regId).store();
+	}
+
+	@Test
+	public void testFillCommandsListDesviosPilha() {
+		Architecture arch = new Architecture();
+		ArrayList<String> commands = arch.getCommandsList();
+		assertEquals("jnz", commands.get(20));
+		assertEquals("jeq", commands.get(21));
+		assertEquals("jgt", commands.get(22));
+		assertEquals("call", commands.get(23));
+		assertEquals("ret", commands.get(24));
+	}
+
+	@Test
+	public void testPilhaInicial() {
+		//sem programa carregado, a pilha está vazia no fim da memória
+		Architecture arch = new Architecture();
+		assertEquals(127, arch.getStkBOT().getData());
+		assertEquals(127, arch.getStkTOP().getData());
+		//initStack coloca StkTOP e StkBOT no mesmo endereço
+		arch.initStack(120);
+		assertEquals(120, arch.getStkBOT().getData());
+		assertEquals(120, arch.getStkTOP().getData());
+	}
+
+	@Test
+	public void testJnz() {
+		Architecture arch = new Architecture();
+		//cenário: PC=30, mem[31]=25 (alvo)
+		arch.getMemory().getDataList()[31] = 25;
+
+		//CASO 1: última operação deu zero (bit ZERO=1) -> desvia
+		setPC(arch, 30);
+		arch.getFlags().setBit(0, 1);
+		arch.jnz();
+		assertEquals(25, arch.getPC().getData());
+
+		//CASO 2: última operação não deu zero (bit ZERO=0) -> segue para 32
+		setPC(arch, 30);
+		arch.getFlags().setBit(0, 0);
+		arch.jnz();
+		assertEquals(32, arch.getPC().getData());
+
+		//CASO 3: o bit NEGATIVO não interfere
+		setPC(arch, 30);
+		arch.getFlags().setBit(0, 0);
+		arch.getFlags().setBit(1, 1);
+		arch.jnz();
+		assertEquals(32, arch.getPC().getData());
+	}
+
+	@Test
+	public void testJeqIguais() {
+		Architecture arch = new Architecture();
+		//jeq %REG1 %REG2 40 na posição 10
+		arch.getMemory().getDataList()[11] = 1;
+		arch.getMemory().getDataList()[12] = 2;
+		arch.getMemory().getDataList()[13] = 40;
+		setPC(arch, 10);
+		setReg(arch, 1, 7);
+		setReg(arch, 2, 7);
+		arch.jeq();
+		assertEquals(40, arch.getPC().getData());      //desviou
+		assertEquals(7, arch.getREG1().getData());     //registradores não mudam
+		assertEquals(7, arch.getREG2().getData());
+		assertEquals(1, arch.getFlags().getBit(0));    //7 - 7 = 0
+		assertEquals(0, arch.getFlags().getBit(1));
+	}
+
+	@Test
+	public void testJeqDiferentes() {
+		Architecture arch = new Architecture();
+		arch.getMemory().getDataList()[11] = 1;
+		arch.getMemory().getDataList()[12] = 2;
+		arch.getMemory().getDataList()[13] = 40;
+		setPC(arch, 10);
+		setReg(arch, 1, 3);
+		setReg(arch, 2, 9);
+		arch.getFlags().setBit(0, 1); //flag ZERO "suja" de uma operação anterior
+		arch.jeq();
+		assertEquals(14, arch.getPC().getData());      //não desviou: próxima instrução
+		assertEquals(3, arch.getREG1().getData());
+		assertEquals(9, arch.getREG2().getData());
+		assertEquals(0, arch.getFlags().getBit(0));    //3 - 9 = -6
+		assertEquals(1, arch.getFlags().getBit(1));
+	}
+
+	@Test
+	public void testJeqMesmoRegistrador() {
+		Architecture arch = new Architecture();
+		//jeq %REG3 %REG3 40: sempre desvia
+		arch.getMemory().getDataList()[11] = 3;
+		arch.getMemory().getDataList()[12] = 3;
+		arch.getMemory().getDataList()[13] = 40;
+		setPC(arch, 10);
+		setReg(arch, 3, -5);
+		arch.jeq();
+		assertEquals(40, arch.getPC().getData());
+		assertEquals(-5, arch.getREG3().getData());
+	}
+
+	@Test
+	public void testJgtMaior() {
+		Architecture arch = new Architecture();
+		//jgt %REG0 %REG1 60 na posição 20
+		arch.getMemory().getDataList()[21] = 0;
+		arch.getMemory().getDataList()[22] = 1;
+		arch.getMemory().getDataList()[23] = 60;
+		setPC(arch, 20);
+		setReg(arch, 0, 10);
+		setReg(arch, 1, 4);
+		arch.jgt();
+		assertEquals(60, arch.getPC().getData());      //10 > 4: desviou
+		assertEquals(10, arch.getREG0().getData());    //registradores não mudam
+		assertEquals(4, arch.getREG1().getData());
+	}
+
+	@Test
+	public void testJgtIgual() {
+		Architecture arch = new Architecture();
+		arch.getMemory().getDataList()[21] = 0;
+		arch.getMemory().getDataList()[22] = 1;
+		arch.getMemory().getDataList()[23] = 60;
+		setPC(arch, 20);
+		setReg(arch, 0, 4);
+		setReg(arch, 1, 4);
+		arch.jgt();
+		assertEquals(24, arch.getPC().getData());      //4 > 4 é falso: próxima instrução
+	}
+
+	@Test
+	public void testJgtMenor() {
+		Architecture arch = new Architecture();
+		arch.getMemory().getDataList()[21] = 0;
+		arch.getMemory().getDataList()[22] = 1;
+		arch.getMemory().getDataList()[23] = 60;
+		setPC(arch, 20);
+		setReg(arch, 0, 2);
+		setReg(arch, 1, 4);
+		arch.getFlags().setBit(1, 1); //flag NEGATIVO "suja" de uma operação anterior
+		arch.jgt();
+		assertEquals(24, arch.getPC().getData());      //2 > 4 é falso
+		assertEquals(2, arch.getREG0().getData());
+		assertEquals(4, arch.getREG1().getData());
+	}
+
+	@Test
+	public void testJgtNegativos() {
+		Architecture arch = new Architecture();
+		//jgt %REG2 %REG3 60: -1 > -8
+		arch.getMemory().getDataList()[21] = 2;
+		arch.getMemory().getDataList()[22] = 3;
+		arch.getMemory().getDataList()[23] = 60;
+		setPC(arch, 20);
+		setReg(arch, 2, -1);
+		setReg(arch, 3, -8);
+		arch.jgt();
+		assertEquals(60, arch.getPC().getData());
+	}
+
+	@Test
+	public void testCall() {
+		Architecture arch = new Architecture();
+		arch.initStack(120);
+		//call 50 na posição 10: o endereço de retorno é 12
+		arch.getMemory().getDataList()[11] = 50;
+		setPC(arch, 10);
+		setReg(arch, 0, 33);
+		arch.getFlags().setBit(1, 1);
+		arch.call();
+		assertEquals(50, arch.getPC().getData());                 //desviou para a sub-rotina
+		assertEquals(12, arch.getMemory().getDataList()[120]);    //push do retorno em StkTOP
+		assertEquals(119, arch.getStkTOP().getData());            //StkTOP recuou uma posição
+		assertEquals(120, arch.getStkBOT().getData());            //StkBOT não muda
+		assertEquals(33, arch.getREG0().getData());               //registradores não mudam
+		assertEquals(1, arch.getFlags().getBit(1));               //flags não mudam
+		assertEquals(0, arch.getFlags().getBit(0));
+	}
+
+	@Test
+	public void testRet() {
+		Architecture arch = new Architecture();
+		arch.initStack(120);
+		//pilha com um elemento: mem[120]=12, StkTOP=119
+		arch.getMemory().getDataList()[120] = 12;
+		arch.getIntbus2().put(119);
+		arch.getStkTOP().internalStore();
+		setPC(arch, 55);
+		arch.ret();
+		assertEquals(12, arch.getPC().getData());      //voltou para o endereço de retorno
+		assertEquals(120, arch.getStkTOP().getData()); //StkTOP avançou: pilha vazia de novo
+		assertEquals(120, arch.getStkBOT().getData());
+	}
+
+	@Test
+	public void testRetPilhaVazia() {
+		Architecture arch = new Architecture();
+		arch.initStack(120);
+		arch.getMemory().getDataList()[120] = 99;   //lixo na posição do fundo
+		arch.getMemory().getDataList()[121] = 77;   //lixo (variável) acima do fundo
+		setPC(arch, 55);
+		arch.ret();
+		assertEquals(56, arch.getPC().getData());      //nada a desempilhar: segue em frente
+		assertEquals(120, arch.getStkTOP().getData()); //StkTOP não passa de StkBOT
+		assertEquals(120, arch.getStkBOT().getData());
+		assertEquals(1, arch.getFlags().getBit(0));    //ZERO indica pilha vazia
+	}
+
+	@Test
+	public void testCallRetIdaEVolta() {
+		Architecture arch = new Architecture();
+		arch.initStack(125);
+		//call 40 em 0; ret em 40
+		arch.getMemory().getDataList()[0] = 23;
+		arch.getMemory().getDataList()[1] = 40;
+		arch.getMemory().getDataList()[40] = 24;
+		setPC(arch, 0);
+		arch.call();
+		assertEquals(40, arch.getPC().getData());
+		assertEquals(124, arch.getStkTOP().getData());
+		arch.ret();
+		assertEquals(2, arch.getPC().getData());       //instrução seguinte ao call
+		assertEquals(125, arch.getStkTOP().getData());
+	}
+
+	@Test
+	public void testCallRetAninhadosExecutando() {
+		//programa executado pela unidade de controle (fetch/decode/execute):
+		// 0: call 10        ; 23 10
+		// 2: inc %REG0      ; 19 0
+		// 4: -1 (fim)
+		//10: inc %REG1      ; 19 1     <- sub-rotina A
+		//12: call 20        ; 23 20
+		//14: inc %REG1      ; 19 1
+		//16: ret            ; 24
+		//20: inc %REG2      ; 19 2     <- sub-rotina B
+		//22: ret            ; 24
+		Architecture arch = new Architecture();
+		arch.initStack(125);
+		int prog[] = new int[30];
+		prog[0]=23; prog[1]=10; prog[2]=19; prog[3]=0; prog[4]=-1;
+		prog[10]=19; prog[11]=1; prog[12]=23; prog[13]=20; prog[14]=19; prog[15]=1; prog[16]=24;
+		prog[20]=19; prog[21]=2; prog[22]=24;
+		for (int i = 0; i < prog.length; i++)
+			arch.getMemory().getDataList()[i] = prog[i];
+		arch.controlUnitEexec();
+		assertEquals(1, arch.getREG0().getData());     //voltou para o programa principal
+		assertEquals(2, arch.getREG1().getData());     //A executou antes e depois de chamar B
+		assertEquals(1, arch.getREG2().getData());     //B executou uma vez
+		assertEquals(125, arch.getStkTOP().getData()); //pilha vazia no final
+		assertEquals(14, arch.getMemory().getDataList()[124]); //último push (retorno de B)
+		assertEquals(4, arch.getPC().getData());       //parou no -1
+	}
+
+	@Test
+	public void testReadExecComPilha() throws IOException {
+		//o montador grava o fundo da pilha na linha depois do -1
+		java.io.File f = java.io.File.createTempFile("pilha", ".dxf");
+		f.deleteOnExit();
+		java.io.FileWriter w = new java.io.FileWriter(f);
+		w.write("12\n-1\n0\n24\n-1\n125");   //contém um -1 como parâmetro (move -1 %REG0)
+		w.close();
+		String name = f.getAbsolutePath();
+		name = name.substring(0, name.length() - 4);
+		Architecture arch = new Architecture();
+		arch.readExec(name);
+		assertEquals(125, arch.getStkBOT().getData());
+		assertEquals(125, arch.getStkTOP().getData());
+		assertEquals(12, arch.getMemory().getDataList()[0]);
+		assertEquals(-1, arch.getMemory().getDataList()[1]);
+		assertEquals(0, arch.getMemory().getDataList()[2]);
+		assertEquals(24, arch.getMemory().getDataList()[3]);
+		assertEquals(-1, arch.getMemory().getDataList()[4]);
+		assertEquals(0, arch.getMemory().getDataList()[5]);  //o 125 não vai para a memória
+	}
+
+	@Test
+	public void testMontaEExecutaDesviosPilha() throws IOException {
+		//teste ponta a ponta: .dsf -> Assembler -> .dxf -> Architecture
+		java.io.File f = java.io.File.createTempFile("prog", ".dsf");
+		f.deleteOnExit();
+		String name = f.getAbsolutePath();
+		name = name.substring(0, name.length() - 4);
+		new java.io.File(name + ".dxf").deleteOnExit();
+		java.io.FileWriter w = new java.io.FileWriter(f);
+		w.write("x\n"
+				+ "move 3 %REG0\n"
+				+ "move 0 %REG1\n"
+				+ "laco:\n"
+				+ "call soma\n"
+				+ "jgt %REG0 %REG1 laco\n"
+				+ "jeq %REG0 %REG1 fim\n"
+				+ "move 99 %REG3\n"
+				+ "fim:\n"
+				+ "move %REG2 x\n"
+				+ "soma:\n"
+				+ "inc %REG1\n"
+				+ "add %REG1 %REG2\n"
+				+ "ret\n");
+		w.close();
+		assembler.Assembler ass = new assembler.Assembler();
+		ass.read(name);
+		ass.parse();
+		ass.makeExecutable(name);
+		Architecture arch = new Architecture();
+		arch.readExec(name);
+		assertEquals(126, arch.getStkBOT().getData()); //1 variável (127): pilha começa em 126
+		arch.controlUnitEexec();
+		//REG2 acumula 1 + 2 + 3 = 6 e é guardado em x;
+		//depois o programa "cai" na sub-rotina e o ret com pilha vazia segue até o fim
+		assertEquals(3, arch.getREG0().getData());
+		assertEquals(4, arch.getREG1().getData());
+		assertEquals(6, arch.getMemory().getDataList()[127]);
+		assertEquals(0, arch.getREG3().getData());     //nunca executou o move 99
+		assertEquals(126, arch.getStkTOP().getData()); //pilha vazia no final
+	}
+
+	@Test
+	public void testProgramaExemploDesviosPilha() throws IOException {
+		//monta e executa o programa de exemplo que está na raiz do projeto
+		assembler.Assembler ass = new assembler.Assembler();
+		ass.read("programa_desvios_pilha");
+		ass.parse();
+		ass.makeExecutable("programa_desvios_pilha");
+		Architecture arch = new Architecture();
+		arch.readExec("programa_desvios_pilha");
+		//3 variáveis (a=127, b=126, res=125): a pilha começa em 124
+		assertEquals(124, arch.getStkBOT().getData());
+		assertEquals(124, arch.getStkTOP().getData());
+		arch.controlUnitEexec();
+		//mult calculou res = a*b = 12 com call aninhado (mult -> somaa);
+		//depois: jeq, jnz, jn levaram ao bloco "negativo" (nenhum código de erro 97/98/99)
+		assertEquals(4, arch.getMemory().getDataList()[127]);    //a
+		assertEquals(3, arch.getMemory().getDataList()[126]);    //b
+		assertEquals(-10, arch.getMemory().getDataList()[125]);  //res = 2 - 12
+		assertEquals(12, arch.getREG0().getData());
+		assertEquals(-10, arch.getREG1().getData());
+		assertEquals(-7, arch.getREG2().getData());
+		assertEquals(-14, arch.getREG3().getData());
+		//pilha vazia de novo no final (o ret do programa principal não desempilhou nada)
+		assertEquals(124, arch.getStkTOP().getData());
+		assertEquals(124, arch.getStkBOT().getData());
 	}
 
 }
