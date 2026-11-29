@@ -1673,7 +1673,6 @@ public class Architecture {
 			System.out.println("Instruction: "+instruction);
 		if ("read".equals(instruction))
 			System.out.println("memory["+parameter+"]="+memory.getDataList()[parameter]);
-
 	}
 
 	/**
