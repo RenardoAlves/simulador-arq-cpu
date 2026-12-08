@@ -1,0 +1,18 @@
+n
+move 7 %REG0
+move %REG0 n
+move 0 %REG0
+move 1 %REG1
+move 1 %REG2
+laco:
+move n %REG3
+jeq %REG2 %REG3 fim
+move %REG1 %REG3
+add %REG0 %REG1
+move %REG3 %REG0
+inc %REG2
+jmp laco
+fim:
+
+
+
