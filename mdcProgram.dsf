@@ -1,0 +1,39 @@
+a
+b
+mdc
+passos
+trocas
+ldi 48
+store a
+ldi 18
+store b
+ldi 0
+store trocas
+move 0 %REG1
+laco:
+read a
+sub b
+jz fim
+jn troca
+store a
+inc %REG1
+jmp laco
+troca:
+read a
+add b
+store a
+sub b
+store b
+read a
+sub b
+store a
+read trocas
+inc
+store trocas
+jmp laco
+fim:
+read a
+store mdc
+move %REG0 %REG3
+move trocas %REG2
+move %REG1 passos
